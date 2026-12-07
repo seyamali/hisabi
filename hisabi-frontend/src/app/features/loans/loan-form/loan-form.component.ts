@@ -438,6 +438,7 @@ export class LoanFormComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly people = signal<Person[]>([]);
   readonly personSearch = signal('');
+  readonly selectedPersonId = signal('');
   readonly contactCandidates = signal<PhoneContactEntry[]>([]);
   readonly contactImportError = signal<string | null>(null);
   readonly duePreset = signal<DuePreset>('2w');
@@ -464,8 +465,7 @@ export class LoanFormComponent implements OnInit {
   }
 
   readonly selectedPerson = computed(() => {
-    const id = this.form.controls.personId.value;
-    return this.people().find((p) => p.id === id) ?? null;
+    return this.people().find((person) => person.id === this.selectedPersonId()) ?? null;
   });
 
   readonly filteredPeople = computed(() => {
@@ -496,7 +496,7 @@ export class LoanFormComponent implements OnInit {
     if (this.newPersonMode() || this.people().length === 0) {
       return this.newPersonName().trim().length > 0;
     }
-    return this.form.controls.personId.value.length > 0;
+    return this.selectedPersonId().length > 0;
   });
 
   ngOnInit(): void {
@@ -508,7 +508,7 @@ export class LoanFormComponent implements OnInit {
       this.form.controls.type.setValue(qType);
     }
     if (qPersonId) {
-      this.form.controls.personId.setValue(qPersonId);
+      this.setSelectedPersonId(qPersonId);
     }
 
     this.peopleService.list('', false).subscribe({
@@ -532,6 +532,7 @@ export class LoanFormComponent implements OnInit {
             dueDate: loan.dueDate ? loan.dueDate.slice(0, 10) : '',
             description: loan.description ?? '',
           });
+          this.selectedPersonId.set(loan.personId);
           this.duePreset.set(loan.dueDate ? 'custom' : 'none');
         },
         error: (err) => this.errorMessage.set(extractApiErrorMessage(err, 'Could not load loan')),
@@ -548,12 +549,17 @@ export class LoanFormComponent implements OnInit {
   }
 
   selectPerson(personId: string): void {
-    this.form.controls.personId.setValue(personId);
+    this.setSelectedPersonId(personId);
     this.newPersonMode.set(false);
   }
 
+  private setSelectedPersonId(personId: string): void {
+    this.form.controls.personId.setValue(personId);
+    this.selectedPersonId.set(personId);
+  }
+
   clearSelectedPerson(): void {
-    this.form.controls.personId.setValue('');
+    this.setSelectedPersonId('');
   }
 
   startNewFromSearch(): void {
@@ -626,7 +632,7 @@ export class LoanFormComponent implements OnInit {
     } else {
       this.newPersonName.set(contact.name);
       this.newPersonPhone.set(phone);
-      this.form.controls.personId.setValue('');
+      this.setSelectedPersonId('');
       this.ignoreDuplicate.set(false);
       this.newPersonMode.set(true);
     }
@@ -640,7 +646,7 @@ export class LoanFormComponent implements OnInit {
   }
 
   useDuplicate(personId: string): void {
-    this.form.controls.personId.setValue(personId);
+    this.setSelectedPersonId(personId);
     this.newPersonMode.set(false);
   }
 

@@ -57,3 +57,16 @@ export async function voidOne(
     next(err);
   }
 }
+
+export async function removeOne(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    await repaymentsService.deleteRepayment(getUserId(req), String(req.params['id']));
+    res.status(200).json({ message: 'Repayment deleted' });
+  } catch (err) {
+    next(err);
+  }
+}

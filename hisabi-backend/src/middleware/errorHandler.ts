@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -50,7 +51,10 @@ export function errorHandler(
   res.status(500).json({
     error: {
       code: 'INTERNAL',
-      message: 'Internal server error',
+      message:
+        env.NODE_ENV === 'development' && err instanceof Error
+          ? err.message
+          : 'Internal server error',
       details: [],
     },
   });

@@ -24,6 +24,11 @@ loansRouter.put(
   validate({ params: objectIdParamsSchema, body: updateLoanSchema }),
   loansController.update,
 );
+loansRouter.delete(
+  '/:id',
+  validate({ params: objectIdParamsSchema }),
+  loansController.remove,
+);
 loansRouter.post(
   '/:id/cancel',
   validate({ params: objectIdParamsSchema, body: cancelLoanSchema }),

@@ -164,3 +164,37 @@ export async function voidRepayment(
     await session.endSession();
   }
 }
+
+export async function deleteRepayment(userId: string, repaymentId: string): Promise<void> {
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const repayment = await RepaymentModel.findOne({ _id: repaymentId, userId }).session(
+        session,
+      );
+      if (!repayment) {
+        throw new AppError(404, 'NOT_FOUND', 'Repayment not found');
+      }
+
+      const loan = await LoanModel.findOne({ _id: repayment.loanId, userId }).session(session);
+      if (!loan) {
+        throw new AppError(404, 'NOT_FOUND', 'Loan not found');
+      }
+
+      await repayment.deleteOne({ session });
+
+      if (loan.status !== 'CANCELLED') {
+        const remainingRepayments = await RepaymentModel.find({
+          loanId: loan._id,
+          userId,
+          voided: false,
+        }).session(session);
+        const totalRepaid = remainingRepayments.reduce((sum, item) => sum + item.amount, 0);
+        loan.status = deriveLoanStatus(loan.amount, totalRepaid);
+        await loan.save({ session });
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+}

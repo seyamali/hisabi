@@ -6,19 +6,16 @@ import type { Loan, PaymentMethod, Repayment } from '../../../core/api/models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { extractApiErrorMessage } from '../../../core/utils/api-error';
 import { buildSmsUrl, buildWhatsAppUrl } from '../../../core/utils/contact-links';
-import {
-  TEMPLATE_LABELS,
-  type TemplateKey,
-  type TemplateLang,
-  renderTemplate,
-} from '../../../core/utils/message-templates';
-import { formatTaka, paisaToTaka, takaToPaisa } from '../../../core/utils/money';
+import { I18nService } from '../../../core/i18n/i18n.service';
+import { TPipe } from '../../../core/i18n/t.pipe';
+import { type TemplateKey, type TemplateLang, renderTemplate } from '../../../core/utils/message-templates';
+import { paisaToTaka, takaToPaisa } from '../../../core/utils/money';
 import { isValidBdPhone } from '../../../core/utils/phone';
 
 @Component({
   selector: 'app-loan-detail',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule, RouterLink],
+  imports: [ReactiveFormsModule, FormsModule, RouterLink, TPipe],
   template: `
     <div class="min-h-[100dvh] w-full flex justify-center sm:items-center bg-[#F6F2EA] sm:bg-[#191B18] sm:py-6 sm:px-4">
       <div class="w-full sm:max-w-[400px] min-h-[100dvh] app-screen-frame flex flex-col bg-[#F6F2EA] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl text-[#0F2A24] relative">
@@ -27,7 +24,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
           <header class="flex items-center justify-between relative">
             <a
               routerLink="/loans"
-              aria-label="Back to loans"
+              [attr.aria-label]="'loanDetail.backToLoans' | t"
               class="min-w-[40px] min-h-[40px] rounded-full border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] flex items-center justify-center text-[#0F2A24]"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -35,12 +32,14 @@ import { isValidBdPhone } from '../../../core/utils/phone';
               </svg>
             </a>
 
-            <h1 class="font-serif-display text-[19px] font-medium text-[#0F2A24]">Loan details</h1>
+            <h1 class="font-serif-display text-[19px] font-medium text-[#0F2A24]">
+              {{ 'loanDetail.title' | t }}
+            </h1>
 
             <button
               type="button"
               (click)="toggleMenu()"
-              aria-label="Loan actions"
+              [attr.aria-label]="'loanDetail.actions' | t"
               class="min-w-[40px] min-h-[40px] rounded-full border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] flex items-center justify-center text-[#0F2A24] cursor-pointer"
             >
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -56,7 +55,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                   [routerLink]="['/loans', loan()?.id, 'edit']"
                   class="block w-full px-3 py-2.5 rounded-xl text-xs font-medium text-[#0F2A24] hover:bg-black/5"
                 >
-                  Edit loan
+                  {{ 'loans.editLoan' | t }}
                 </a>
                 @if (canCancel()) {
                   <button
@@ -64,9 +63,17 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                     (click)="cancelLoan()"
                     class="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium text-[#9B3B2E] hover:bg-[#FDF2F2] cursor-pointer"
                   >
-                    Cancel loan
+                    {{ 'loanDetail.cancelLoan' | t }}
                   </button>
                 }
+                <button
+                  type="button"
+                  (click)="deleteLoan()"
+                  [disabled]="deletingLoan()"
+                  class="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium text-[#9B3B2E] hover:bg-[#FDF2F2] disabled:opacity-55 cursor-pointer"
+                >
+                  {{ deletingLoan() ? ('loanDetail.deleting' | t) : ('loanDetail.deleteLoan' | t) }}
+                </button>
               </div>
             }
           </header>
@@ -91,7 +98,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                 <div class="min-w-0">
                   <p class="text-[16px] font-semibold text-[#0F2A24] truncate">{{ l.person.name }}</p>
                   <p class="text-xs text-[#5A6B65]">
-                    {{ l.person.phone }} · {{ l.type === 'GIVEN' ? 'I gave' : 'I took' }}
+                    {{ l.person.phone }} · {{ (l.type === 'GIVEN' ? 'loans.iGave' : 'loans.iTook') | t }}
                   </p>
                 </div>
               </a>
@@ -106,7 +113,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
 
             <!-- Remaining Ledger Card -->
             <section class="ledger-pattern rounded-[20px] px-5 py-5 text-[#F6F2EA] space-y-3">
-              <p class="text-xs text-[#F6F2EA]/75">Remaining</p>
+              <p class="text-xs text-[#F6F2EA]/75">{{ 'loanDetail.remaining' | t }}</p>
               <p class="font-serif-display text-[36px] font-medium tracking-[-0.02em] leading-none">
                 {{ formatMoney(l.outstanding) }}
               </p>
@@ -120,24 +127,24 @@ import { isValidBdPhone } from '../../../core/utils/phone';
               </div>
 
               <div class="flex items-center justify-between text-xs text-[#F6F2EA]/80">
-                <span>Repaid {{ formatMoney(l.repaidAmount) }}</span>
-                <span>of {{ formatMoney(l.amount) }}</span>
+                <span>{{ 'loanDetail.repaid' | t }} {{ formatMoney(l.repaidAmount) }}</span>
+                <span>{{ 'loanDetail.of' | t }} {{ formatMoney(l.amount) }}</span>
               </div>
             </section>
 
             <!-- Dates Grid -->
             <section class="grid grid-cols-2 gap-3">
               <div class="rounded-[16px] border border-[rgba(15,42,36,0.12)] bg-[#FAF7F1] px-4 py-3">
-                <p class="text-[11px] text-[#5A6B65]">{{ l.type === 'GIVEN' ? 'Given' : 'Taken' }}</p>
+                <p class="text-[11px] text-[#5A6B65]">{{ (l.type === 'GIVEN' ? 'reports.statementGiven' : 'reports.statementTaken') | t }}</p>
                 <p class="text-sm font-medium text-[#0F2A24] mt-0.5">{{ formatDate(l.loanDate) }}</p>
               </div>
               <div class="rounded-[16px] border border-[rgba(15,42,36,0.12)] bg-[#FAF7F1] px-4 py-3">
-                <p class="text-[11px] text-[#5A6B65]">Due</p>
+                <p class="text-[11px] text-[#5A6B65]">{{ 'loanDetail.due' | t }}</p>
                 <p
                   class="text-sm font-medium mt-0.5"
                   [class]="l.isOverdue ? 'text-[#9B3B2E]' : 'text-[#0F2A24]'"
                 >
-                  {{ l.dueDate ? formatDate(l.dueDate) : 'No due date' }}
+                  {{ l.dueDate ? formatDate(l.dueDate) : ('loans.noDueDate' | t) }}
                 </p>
               </div>
             </section>
@@ -146,7 +153,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
             <section class="rounded-[20px] border border-[rgba(15,42,36,0.12)] bg-[#FAF7F1] p-4 space-y-3">
               <div class="flex items-center justify-between">
                 <h2 class="font-serif-display text-[17px] font-medium text-[#0F2A24]">
-                  Send reminder
+                  {{ 'loanDetail.sendReminder' | t }}
                 </h2>
 
                 <!-- EN | বাং Pill -->
@@ -181,10 +188,10 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                 <select
                   [ngModel]="selectedTemplate()"
                   (ngModelChange)="onTemplateChange($event)"
-                  aria-label="Reminder template"
+                  [attr.aria-label]="'loanDetail.reminderTemplate' | t"
                   class="h-8 rounded-full bg-[#EFE3C8] px-3 text-xs font-medium text-[#5B4318] focus:outline-none cursor-pointer"
                 >
-                  @for (opt of templateOptions; track opt.key) {
+                  @for (opt of templateOptions(); track opt.key) {
                     <option [value]="opt.key">{{ opt.label }}</option>
                   }
                 </select>
@@ -194,7 +201,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                 rows="4"
                 [ngModel]="reminderMessage()"
                 (ngModelChange)="reminderMessage.set($event)"
-                aria-label="Reminder message"
+                [attr.aria-label]="'loanDetail.reminderMessage' | t"
                 class="w-full rounded-[14px] border border-[rgba(15,42,36,0.14)] bg-[#F6F2EA] p-3.5 text-[14px] leading-relaxed text-[#0F2A24] focus:outline-none focus:border-[#B8924A]"
               ></textarea>
 
@@ -214,7 +221,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                   </svg>
-                  <span>SMS</span>
+                  <span>{{ 'loanDetail.sms' | t }}</span>
                 </button>
 
                 <button
@@ -226,33 +233,35 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
                   </svg>
-                  <span>WhatsApp</span>
+                  <span>{{ 'loanDetail.whatsApp' | t }}</span>
                 </button>
               </div>
 
               <p class="text-[11px] text-[#5A6B65] leading-snug">
-                Opens your own app with the number and message ready. You press Send.
+                {{ 'loanDetail.reminderHelp' | t }}
               </p>
             </section>
 
             <!-- Repayments Section -->
             <section class="space-y-3 pt-1">
               <div class="flex items-center justify-between">
-                <h2 class="font-serif-display text-[18px] font-medium text-[#0F2A24]">Repayments</h2>
+                <h2 class="font-serif-display text-[18px] font-medium text-[#0F2A24]">
+                  {{ 'loanDetail.repayments' | t }}
+                </h2>
                 @if (l.status !== 'PAID' && l.status !== 'CANCELLED') {
                   <button
                     type="button"
                     (click)="openRepaymentSheet()"
                     class="min-h-[36px] px-2 text-xs font-semibold text-[#9A7432] hover:text-[#B8924A] flex items-center gap-1 cursor-pointer"
                   >
-                    <span>+ Add</span>
+                    <span>+ {{ 'common.add' | t }}</span>
                   </button>
                 }
               </div>
 
               @if (repayments().length === 0) {
                 <p class="rounded-[16px] border border-[rgba(15,42,36,0.1)] bg-[#FAF7F1] p-4 text-center text-xs text-[#5A6B65]">
-                  No repayments recorded yet.
+                  {{ 'loanDetail.noRepayments' | t }}
                 </p>
               } @else {
                 <div class="divide-y divide-[rgba(15,42,36,0.1)]">
@@ -274,7 +283,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                               · {{ rep.note }}
                             }
                             @if (rep.voided) {
-                              · Voided
+                              · {{ 'loanDetail.voided' | t }}
                             }
                           </p>
                         </div>
@@ -293,9 +302,17 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                             (click)="voidOne(rep.id)"
                             class="text-[11px] text-[#9B3B2E] underline cursor-pointer"
                           >
-                            Void
+                            {{ 'loanDetail.void' | t }}
                           </button>
                         }
+                        <button
+                          type="button"
+                          (click)="deleteRepayment(rep.id)"
+                          [disabled]="deletingRepaymentId() === rep.id"
+                          class="text-[11px] text-[#9B3B2E] underline disabled:opacity-55 cursor-pointer"
+                        >
+                          {{ deletingRepaymentId() === rep.id ? ('loanDetail.deleting' | t) : ('loanDetail.deleteRepayment' | t) }}
+                        </button>
                       </div>
                     </div>
                   }
@@ -318,16 +335,16 @@ import { isValidBdPhone } from '../../../core/utils/phone';
               <div class="flex items-start justify-between gap-3">
                 <div>
                   <h2 class="font-serif-display text-[22px] font-medium text-[#0F2A24] leading-tight">
-                    Add repayment
+                    {{ 'loanDetail.addRepayment' | t }}
                   </h2>
                   <p class="text-xs text-[#5A6B65] mt-0.5">
-                    {{ l.person.name }} · {{ formatMoney(l.outstanding) }} remaining
+                    {{ l.person.name }} · {{ formatMoney(l.outstanding) }} {{ 'loanDetail.remaining' | t }}
                   </p>
                 </div>
                 <button
                   type="button"
                   (click)="repaymentSheetOpen.set(false)"
-                  aria-label="Close"
+                  [attr.aria-label]="'common.close' | t"
                   class="min-w-[38px] min-h-[38px] rounded-full border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] text-[#5A6B65] flex items-center justify-center cursor-pointer"
                 >
                   ✕
@@ -345,14 +362,14 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                 <div>
                   <div class="flex items-center justify-between mb-1.5">
                     <label class="text-xs font-medium text-[#5A6B65]">
-                      {{ l.type === 'GIVEN' ? 'Amount received' : 'Amount repaid' }}
+                      {{ (l.type === 'GIVEN' ? 'loanDetail.amountReceived' : 'loanDetail.amountRepaid') | t }}
                     </label>
                     <button
                       type="button"
                       (click)="fillFullAmount(l.outstanding)"
                       class="rounded-full border border-[rgba(184,146,74,0.55)] bg-[#FAF7F1] px-3 py-1 text-[11px] font-semibold text-[#9A7432] hover:bg-[#EFE3C8]/50 cursor-pointer"
                     >
-                      Pay full {{ formatMoney(l.outstanding) }}
+                      {{ 'loanDetail.payFull' | t }} {{ formatMoney(l.outstanding) }}
                     </button>
                   </div>
 
@@ -369,7 +386,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
 
                   @if (remainingAfterRepayment() < 0) {
                     <p class="mt-1.5 text-xs text-[#B43C3C]">
-                      That’s more than the {{ formatMoney(l.outstanding) }} remaining.
+                      {{ 'loanDetail.moreThanRemaining' | t }} {{ formatMoney(l.outstanding) }}
                     </p>
                   } @else if (isFullRepayment()) {
                     <p class="mt-1.5 flex items-center gap-1.5 text-xs text-[#135D43] font-medium">
@@ -377,7 +394,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                         <rect x="3" y="3" width="18" height="18" rx="4"/>
                         <polyline points="8 12 11 15 16 9"/>
                       </svg>
-                      <span>This will mark the loan as fully repaid</span>
+                      <span>{{ 'loanDetail.fullRepaymentNotice' | t }}</span>
                     </p>
                   } @else {
                     <p class="mt-1.5 flex items-center gap-1.5 text-xs text-[#135D43]">
@@ -385,7 +402,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                         <rect x="3" y="3" width="18" height="18" rx="4"/>
                         <polyline points="8 12 11 15 16 9"/>
                       </svg>
-                      <span>Remaining after this: {{ formatMoney(remainingAfterRepayment()) }}</span>
+                      <span>{{ 'loanDetail.remainingAfterThis' | t }}: {{ formatMoney(remainingAfterRepayment()) }}</span>
                     </p>
                   }
                 </div>
@@ -393,7 +410,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                 <!-- Date received -->
                 <div>
                   <label class="block text-xs font-medium text-[#5A6B65] mb-1.5">
-                    {{ l.type === 'GIVEN' ? 'Date received' : 'Date paid' }}
+                    {{ (l.type === 'GIVEN' ? 'loanDetail.dateReceived' : 'loanDetail.datePaid') | t }}
                   </label>
                   <input
                     type="date"
@@ -404,9 +421,9 @@ import { isValidBdPhone } from '../../../core/utils/phone';
 
                 <!-- How was it paid (Method Pills) -->
                 <div>
-                  <label class="block text-xs font-medium text-[#5A6B65] mb-2">How was it paid</label>
+                  <label class="block text-xs font-medium text-[#5A6B65] mb-2">{{ 'loanDetail.howPaid' | t }}</label>
                   <div class="flex flex-wrap gap-2">
-                    @for (m of paymentMethods; track m.value) {
+                    @for (m of paymentMethods(); track m.value) {
                       <button
                         type="button"
                         (click)="repaymentForm.controls.paymentMethod.setValue(m.value)"
@@ -425,12 +442,12 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                 <!-- Note (optional) -->
                 <div>
                   <label class="block text-xs font-medium text-[#5A6B65] mb-1.5">
-                    Note <span class="font-normal opacity-75">(optional)</span>
+                    {{ 'loanForm.note' | t }} <span class="font-normal opacity-75">({{ 'common.optional' | t }})</span>
                   </label>
                   <input
                     type="text"
                     formControlName="note"
-                    placeholder="First instalment"
+                    [placeholder]="'loanDetail.firstInstalment' | t"
                     class="h-[50px] w-full rounded-[14px] border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] px-4 text-[16px] text-[#0F2A24] focus:outline-none focus:border-[#B8924A]"
                   />
                 </div>
@@ -443,9 +460,9 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                       <circle cx="8.5" cy="8.5" r="1.5"/>
                       <polyline points="21 15 16 10 5 21"/>
                     </svg>
-                    <span>Attach a screenshot or receipt</span>
+                    <span>{{ 'loanDetail.attachReceipt' | t }}</span>
                   </span>
-                  <span class="rounded-full bg-[#E8E0D0] px-2 py-0.5 text-[10px] font-medium">Soon</span>
+                  <span class="rounded-full bg-[#E8E0D0] px-2 py-0.5 text-[10px] font-medium">{{ 'common.soon' | t }}</span>
                 </div>
 
                 <button
@@ -453,7 +470,7 @@ import { isValidBdPhone } from '../../../core/utils/phone';
                   [disabled]="repaymentForm.invalid || savingRepayment() || remainingAfterRepayment() < 0"
                   class="h-14 w-full rounded-[16px] bg-[#B8924A] hover:bg-[#A47F3B] active:scale-[0.98] disabled:opacity-55 text-[#0F2A24] font-semibold text-[16px] cursor-pointer transition-all"
                 >
-                  {{ savingRepayment() ? 'Saving...' : 'Save repayment' }}
+                  {{ (savingRepayment() ? 'loanDetail.saving' : 'loanDetail.saveRepayment') | t }}
                 </button>
               </form>
             </div>
@@ -469,6 +486,7 @@ export class LoanDetailComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly loansService = inject(LoansService);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
@@ -484,19 +502,32 @@ export class LoanDetailComponent implements OnInit {
   readonly repaymentSheetOpen = signal(false);
   readonly savingRepayment = signal(false);
   readonly repaymentError = signal<string | null>(null);
+  readonly deletingLoan = signal(false);
+  readonly deletingRepaymentId = signal<string | null>(null);
 
-  readonly templateOptions = (Object.keys(TEMPLATE_LABELS) as TemplateKey[]).map((key) => ({
-    key,
-    label: TEMPLATE_LABELS[key],
-  }));
+  readonly templateOptions = computed(() =>
+    ([
+      'GIVEN_REMINDER',
+      'GIVEN_OVERDUE',
+      'GIVEN_PARTIAL',
+      'GIVEN_RECEIVED',
+      'TAKEN_REMINDER',
+      'TAKEN_REMINDER_NO_DUE',
+      'TAKEN_PARTIAL',
+      'TAKEN_PAID',
+    ] as TemplateKey[]).map((key) => ({
+      key,
+      label: this.i18n.t(`reminderTemplateLabels.${key}`),
+    })),
+  );
 
-  readonly paymentMethods: { value: PaymentMethod; label: string }[] = [
-    { value: 'CASH', label: 'Cash' },
-    { value: 'BANK', label: 'Bank' },
-    { value: 'BKASH', label: 'bKash' },
-    { value: 'NAGAD', label: 'Nagad' },
-    { value: 'OTHER', label: 'Other' },
-  ];
+  readonly paymentMethods = computed<{ value: PaymentMethod; label: string }[]>(() => [
+    { value: 'CASH', label: this.i18n.t('reports.methodCash') },
+    { value: 'BANK', label: this.i18n.t('reports.methodBank') },
+    { value: 'BKASH', label: this.i18n.t('reports.methodBkash') },
+    { value: 'NAGAD', label: this.i18n.t('reports.methodNagad') },
+    { value: 'OTHER', label: this.i18n.t('reports.methodOther') },
+  ]);
 
   readonly canCancel = computed(() => {
     const l = this.loan();
@@ -536,7 +567,7 @@ export class LoanDetailComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(extractApiErrorMessage(err, 'Could not load loan'));
+        this.errorMessage.set(extractApiErrorMessage(err, this.i18n.t('loanDetail.loadFailed')));
       },
     });
   }
@@ -598,7 +629,7 @@ export class LoanDetailComponent implements OnInit {
     if (!l || !this.hasValidPhone()) return;
     try {
       await navigator.clipboard.writeText(this.reminderMessage());
-      this.toastMessage.set('Message copied. Paste it if it does not appear.');
+      this.toastMessage.set(this.i18n.t('loanDetail.messageCopied'));
     } catch {
       // Clipboard may be unavailable; continue opening SMS app.
     }
@@ -645,7 +676,7 @@ export class LoanDetailComponent implements OnInit {
     if (!l || this.repaymentForm.invalid || this.savingRepayment()) return;
 
     if (!navigator.onLine) {
-      this.repaymentError.set('You’re offline. Connect to save.');
+      this.repaymentError.set(this.i18n.t('loanDetail.offline'));
       return;
     }
 
@@ -664,13 +695,15 @@ export class LoanDetailComponent implements OnInit {
         next: () => {
           this.savingRepayment.set(false);
           this.repaymentSheetOpen.set(false);
-          this.toastMessage.set('Repayment saved');
+          this.toastMessage.set(this.i18n.t('loanDetail.repaymentSaved'));
           setTimeout(() => this.toastMessage.set(null), 3000);
           this.loadDetail();
         },
         error: (err) => {
           this.savingRepayment.set(false);
-          this.repaymentError.set(extractApiErrorMessage(err, 'Could not add repayment'));
+          this.repaymentError.set(
+            extractApiErrorMessage(err, this.i18n.t('loanDetail.addRepaymentFailed')),
+          );
         },
       });
   }
@@ -678,7 +711,8 @@ export class LoanDetailComponent implements OnInit {
   voidOne(repaymentId: string): void {
     this.loansService.voidRepayment(repaymentId).subscribe({
       next: () => this.loadDetail(),
-      error: (err) => this.errorMessage.set(extractApiErrorMessage(err, 'Could not void repayment')),
+      error: (err) =>
+        this.errorMessage.set(extractApiErrorMessage(err, this.i18n.t('loanDetail.voidFailed'))),
     });
   }
 
@@ -692,13 +726,51 @@ export class LoanDetailComponent implements OnInit {
     this.menuOpen.set(false);
     this.loansService.cancel(l.id).subscribe({
       next: () => this.loadDetail(),
-      error: (err) => this.errorMessage.set(extractApiErrorMessage(err, 'Could not cancel loan')),
+      error: (err) =>
+        this.errorMessage.set(extractApiErrorMessage(err, this.i18n.t('loanDetail.cancelFailed'))),
+    });
+  }
+
+  deleteLoan(): void {
+    const loan = this.loan();
+    if (!loan || this.deletingLoan()) return;
+    if (!window.confirm(this.i18n.t('loanDetail.deleteLoanConfirm'))) return;
+
+    this.deletingLoan.set(true);
+    this.errorMessage.set(null);
+    this.loansService.deleteLoan(loan.id).subscribe({
+      next: () => void this.router.navigate(['/loans']),
+      error: (err) => {
+        this.deletingLoan.set(false);
+        this.errorMessage.set(
+          extractApiErrorMessage(err, this.i18n.t('loanDetail.deleteLoanFailed')),
+        );
+      },
+    });
+  }
+
+  deleteRepayment(repaymentId: string): void {
+    if (this.deletingRepaymentId()) return;
+    if (!window.confirm(this.i18n.t('loanDetail.deleteRepaymentConfirm'))) return;
+
+    this.deletingRepaymentId.set(repaymentId);
+    this.errorMessage.set(null);
+    this.loansService.deleteRepayment(repaymentId).subscribe({
+      next: () => {
+        this.deletingRepaymentId.set(null);
+        this.loadDetail();
+      },
+      error: (err) => {
+        this.deletingRepaymentId.set(null);
+        this.errorMessage.set(
+          extractApiErrorMessage(err, this.i18n.t('loanDetail.deleteRepaymentFailed')),
+        );
+      },
     });
   }
 
   statusLabel(l: Loan): string {
-    if (l.isOverdue) return 'Overdue';
-    return l.status.charAt(0) + l.status.slice(1).toLowerCase();
+    return this.i18n.t(l.isOverdue ? 'loans.overdue' : `loans.${l.status.toLowerCase()}`);
   }
 
   statusPillClass(l: Loan): string {
@@ -714,22 +786,22 @@ export class LoanDetailComponent implements OnInit {
   }
 
   methodLabel(method: PaymentMethod): string {
-    if (method === 'BKASH') return 'bKash';
-    if (method === 'NAGAD') return 'Nagad';
-    return method.charAt(0) + method.slice(1).toLowerCase();
+    const keys: Record<PaymentMethod, string> = {
+      CASH: 'reports.methodCash',
+      BANK: 'reports.methodBank',
+      BKASH: 'reports.methodBkash',
+      NAGAD: 'reports.methodNagad',
+      OTHER: 'reports.methodOther',
+    };
+    return this.i18n.t(keys[method]);
   }
 
   formatMoney(paisa: number): string {
-    return formatTaka(paisa);
+    return this.i18n.formatTaka(paisa);
   }
 
   formatDate(iso: string): string {
-    return new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Dhaka',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(iso));
+    return this.i18n.formatDate(iso, 'long');
   }
 
   initials(name: string): string {

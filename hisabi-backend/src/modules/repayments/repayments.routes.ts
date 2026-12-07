@@ -14,3 +14,8 @@ repaymentsRouter.post(
   validate({ params: objectIdParamsSchema, body: voidRepaymentSchema }),
   repaymentsController.voidOne,
 );
+repaymentsRouter.delete(
+  '/:id',
+  validate({ params: objectIdParamsSchema }),
+  repaymentsController.removeOne,
+);

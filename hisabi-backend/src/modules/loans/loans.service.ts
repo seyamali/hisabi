@@ -414,3 +414,20 @@ export async function cancelLoan(userId: string, loanId: string, reason?: string
   if (reason) loan.cancelReason = reason;
   await loan.save();
 }
+
+export async function deleteLoan(userId: string, loanId: string): Promise<void> {
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const loan = await LoanModel.findOne({ _id: loanId, userId }).session(session);
+      if (!loan) {
+        throw new AppError(404, 'NOT_FOUND', 'Loan not found');
+      }
+
+      await RepaymentModel.deleteMany({ loanId: loan._id, userId }).session(session);
+      await loan.deleteOne({ session });
+    });
+  } finally {
+    await session.endSession();
+  }
+}

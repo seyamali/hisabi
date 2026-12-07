@@ -82,3 +82,16 @@ export async function cancel(
     next(err);
   }
 }
+
+export async function remove(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    await loansService.deleteLoan(getUserId(req), String(req.params['id']));
+    res.status(200).json({ message: 'Loan and its repayments deleted' });
+  } catch (err) {
+    next(err);
+  }
+}

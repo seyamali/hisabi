@@ -82,6 +82,10 @@ export class LoansService {
     );
   }
 
+  deleteLoan(id: string): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.loansUrl}/${id}`);
+  }
+
   addRepayment(
     loanId: string,
     payload: CreateRepaymentPayload,
@@ -97,5 +101,9 @@ export class LoansService {
       `${this.repaymentsUrl}/${repaymentId}/void`,
       reason ? { reason } : {},
     );
+  }
+
+  deleteRepayment(repaymentId: string): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.repaymentsUrl}/${repaymentId}`);
   }
 }
