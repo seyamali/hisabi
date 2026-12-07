@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { env } from '../config/env.js';
 
 const rateLimitMessage = {
@@ -18,7 +18,8 @@ export const authEmailRateLimiter = rateLimit({
   keyGenerator: (req) => {
     const email =
       typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : 'unknown';
-    return `${req.ip ?? 'unknown'}:${email}`;
+    const ip = ipKeyGenerator(req.ip ?? '');
+    return `${ip}:${email}`;
   },
   message: rateLimitMessage,
 });
