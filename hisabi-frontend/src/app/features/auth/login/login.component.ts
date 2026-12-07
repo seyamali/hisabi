@@ -341,8 +341,8 @@ export class LoginComponent {
   readonly needsVerification = signal(false);
 
   readonly form = this.fb.nonNullable.group({
-    email: ['seyamali36@gmail.com', [Validators.required, Validators.email]],
-    password: ['12345678', [Validators.required]],
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required]],
   });
 
   emailTouchedInvalid(): boolean {

@@ -3,6 +3,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LoansService } from '../../../core/api/loans.service';
 import type { Loan, PaymentMethod, Repayment } from '../../../core/api/models';
+import { AuthService } from '../../../core/auth/auth.service';
 import { extractApiErrorMessage } from '../../../core/utils/api-error';
 import { buildSmsUrl, buildWhatsAppUrl } from '../../../core/utils/contact-links';
 import {
@@ -467,6 +468,7 @@ export class LoanDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly loansService = inject(LoansService);
+  private readonly auth = inject(AuthService);
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
@@ -510,6 +512,10 @@ export class LoanDetailComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.auth.getTemplates().subscribe({
+      next: () => this.refreshTemplateMessage(),
+      error: () => { },
+    });
     this.loadDetail();
   }
 
@@ -540,9 +546,12 @@ export class LoanDetailComponent implements OnInit {
     if (loan.type === 'GIVEN') {
       if (loan.status === 'PAID') key = 'GIVEN_RECEIVED';
       else if (loan.isOverdue) key = 'GIVEN_OVERDUE';
+      else if (loan.status === 'PARTIAL') key = 'GIVEN_PARTIAL';
       else key = 'GIVEN_REMINDER';
     } else {
-      key = loan.status === 'PAID' ? 'TAKEN_PAID' : 'TAKEN_REMINDER';
+      if (loan.status === 'PAID') key = 'TAKEN_PAID';
+      else if (loan.status === 'PARTIAL') key = 'TAKEN_PARTIAL';
+      else key = loan.dueDate ? 'TAKEN_REMINDER' : 'TAKEN_REMINDER_NO_DUE';
     }
     this.selectedTemplate.set(key);
     this.refreshTemplateMessage();
@@ -561,13 +570,21 @@ export class LoanDetailComponent implements OnInit {
   private refreshTemplateMessage(): void {
     const l = this.loan();
     if (!l) return;
+    const latestRepayment = this.repayments().find((r) => !r.voided);
     this.reminderMessage.set(
-      renderTemplate(this.selectedTemplate(), this.templateLang(), {
-        name: l.person.name,
-        outstandingPaisa: l.outstanding,
-        loanAmountPaisa: l.amount,
-        ...(l.dueDate ? { dueDate: l.dueDate } : {}),
-      }),
+      renderTemplate(
+        this.selectedTemplate(),
+        this.templateLang(),
+        {
+          name: l.person.name,
+          outstandingPaisa: l.outstanding,
+          loanAmountPaisa: l.amount,
+          repaidAmountPaisa: l.repaidAmount,
+          ...(latestRepayment ? { lastPaymentPaisa: latestRepayment.amount } : {}),
+          ...(l.dueDate ? { dueDate: l.dueDate } : {}),
+        },
+        this.auth.templates(),
+      ),
     );
   }
 

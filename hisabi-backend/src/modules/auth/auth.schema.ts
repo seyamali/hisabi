@@ -42,6 +42,18 @@ export const changePasswordSchema = z
   })
   .strict();
 
+export const updateTemplatesSchema = z
+  .object({
+    templates: z.record(
+      z.string(),
+      z.object({
+        bn: z.string().max(1000).optional(),
+        en: z.string().max(1000).optional(),
+      }),
+    ),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

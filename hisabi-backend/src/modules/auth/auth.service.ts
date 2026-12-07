@@ -285,3 +285,24 @@ export async function changeUserPassword(
     { $set: { revokedAt: new Date() } },
   );
 }
+
+export async function getUserTemplates(
+  userId: string,
+): Promise<Record<string, { bn?: string; en?: string }>> {
+  const user = await UserModel.findById(userId).select('messageTemplates').lean();
+  if (!user) throw new AppError(401, 'UNAUTHORIZED', 'User not found');
+  return user.messageTemplates ?? {};
+}
+
+export async function updateUserTemplates(
+  userId: string,
+  templates: Record<string, { bn?: string; en?: string }>,
+): Promise<Record<string, { bn?: string; en?: string }>> {
+  const user = await UserModel.findByIdAndUpdate(
+    userId,
+    { $set: { messageTemplates: templates } },
+    { new: true, select: 'messageTemplates' },
+  ).lean();
+  if (!user) throw new AppError(401, 'UNAUTHORIZED', 'User not found');
+  return user.messageTemplates ?? {};
+}

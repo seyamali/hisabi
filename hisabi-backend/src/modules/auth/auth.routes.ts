@@ -9,6 +9,7 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  updateTemplatesSchema,
   verifyEmailSchema,
 } from './auth.schema.js';
 
@@ -68,3 +69,10 @@ authRouter.post(
 );
 
 authRouter.get('/me', requireAuth, authController.me);
+authRouter.get('/templates', requireAuth, authController.getTemplates);
+authRouter.put(
+  '/templates',
+  requireAuth,
+  validate({ body: updateTemplatesSchema }),
+  authController.updateTemplates,
+);

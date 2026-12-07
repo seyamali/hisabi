@@ -35,9 +35,11 @@ export class AuthService {
   // Access token kept in memory only (never localStorage/sessionStorage/IndexedDB).
   private readonly _accessToken = signal<string | null>(null);
   private readonly _user = signal<User | null>(null);
+  private readonly _templates = signal<Record<string, { bn?: string; en?: string }>>({});
 
   readonly accessToken = this._accessToken.asReadonly();
   readonly user = this._user.asReadonly();
+  readonly templates = this._templates.asReadonly();
   readonly isAuthenticated = computed(() => this._accessToken() !== null && this._user() !== null);
 
   register(payload: RegisterPayload): Observable<{ message: string; user: User }> {
@@ -140,5 +142,33 @@ export class AuthService {
   clearSession(): void {
     this._accessToken.set(null);
     this._user.set(null);
+    this._templates.set({});
+  }
+
+  getTemplates(): Observable<Record<string, { bn?: string; en?: string }>> {
+    return this.http
+      .get<{ templates: Record<string, { bn?: string; en?: string }> }>(
+        `${this.baseUrl}/templates`,
+        { withCredentials: true },
+      )
+      .pipe(
+        map((res) => res.templates ?? {}),
+        tap((t) => this._templates.set(t)),
+      );
+  }
+
+  updateTemplates(
+    templates: Record<string, { bn?: string; en?: string }>,
+  ): Observable<Record<string, { bn?: string; en?: string }>> {
+    return this.http
+      .put<{ templates: Record<string, { bn?: string; en?: string }> }>(
+        `${this.baseUrl}/templates`,
+        { templates },
+        { withCredentials: true },
+      )
+      .pipe(
+        map((res) => res.templates ?? {}),
+        tap((t) => this._templates.set(t)),
+      );
   }
 }

@@ -7,6 +7,7 @@ export interface IUser extends Document {
   passwordHash: string;
   emailVerified: boolean;
   phoneVerified: boolean;
+  messageTemplates?: Record<string, { bn?: string; en?: string }>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -19,6 +20,7 @@ const userSchema = new Schema<IUser>(
     passwordHash: { type: String, required: true },
     emailVerified: { type: Boolean, default: false },
     phoneVerified: { type: Boolean, default: false },
+    messageTemplates: { type: Schema.Types.Mixed, default: {} },
   },
   { timestamps: true },
 );

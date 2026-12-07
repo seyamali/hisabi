@@ -171,3 +171,31 @@ export async function changePassword(
     next(err);
   }
 }
+
+export async function getTemplates(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.userId) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+    const templates = await authService.getUserTemplates(req.userId);
+    res.status(200).json({ templates });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function updateTemplates(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.userId) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+    const templates = await authService.updateUserTemplates(req.userId, req.body.templates);
+    res.status(200).json({ templates });
+  } catch (err) {
+    next(err);
+  }
+}

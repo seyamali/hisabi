@@ -399,8 +399,16 @@ export class SettingsComponent implements OnInit {
   }
 
   openTemplatesEditor(): void {
-    this.loadTemplateDraft(this.editingKey());
-    this.templatesOpen.set(true);
+    this.auth.getTemplates().subscribe({
+      next: () => {
+        this.loadTemplateDraft(this.editingKey());
+        this.templatesOpen.set(true);
+      },
+      error: () => {
+        this.loadTemplateDraft(this.editingKey());
+        this.templatesOpen.set(true);
+      },
+    });
   }
 
   onSelectTemplate(key: TemplateKey): void {
@@ -409,28 +417,21 @@ export class SettingsComponent implements OnInit {
   }
 
   private loadTemplateDraft(key: TemplateKey): void {
-    try {
-      const raw = localStorage.getItem('loan.templates');
-      const parsed = raw ? JSON.parse(raw) : {};
-      this.draftBn.set(parsed?.[key]?.bn ?? DEFAULT_TEMPLATES[key].bn);
-      this.draftEn.set(parsed?.[key]?.en ?? DEFAULT_TEMPLATES[key].en);
-    } catch {
-      this.draftBn.set(DEFAULT_TEMPLATES[key].bn);
-      this.draftEn.set(DEFAULT_TEMPLATES[key].en);
-    }
+    const saved = this.auth.templates();
+    this.draftBn.set(saved?.[key]?.bn ?? DEFAULT_TEMPLATES[key].bn);
+    this.draftEn.set(saved?.[key]?.en ?? DEFAULT_TEMPLATES[key].en);
   }
 
   saveTemplate(): void {
     const key = this.editingKey();
-    try {
-      const raw = localStorage.getItem('loan.templates');
-      const parsed = raw ? JSON.parse(raw) : {};
-      parsed[key] = { bn: this.draftBn(), en: this.draftEn() };
-      localStorage.setItem('loan.templates', JSON.stringify(parsed));
-    } catch {
-      // Ignore storage errors
-    }
-    this.templatesOpen.set(false);
+    const next = {
+      ...this.auth.templates(),
+      [key]: { bn: this.draftBn(), en: this.draftEn() },
+    };
+    this.auth.updateTemplates(next).subscribe({
+      next: () => this.templatesOpen.set(false),
+      error: () => this.templatesOpen.set(false),
+    });
   }
 
   resetTemplate(): void {
