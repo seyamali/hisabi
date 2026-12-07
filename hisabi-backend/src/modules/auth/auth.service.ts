@@ -47,19 +47,36 @@ function getRefreshExpiresAt(): Date {
   return new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
 }
 
+async function sendVerificationEmail(user: IUser): Promise<void> {
+  const rawToken = generateOpaqueToken();
+  await VerificationTokenModel.create({
+    userId: user._id,
+    type: 'EMAIL_VERIFY',
+    tokenHash: hashToken(rawToken),
+    expiresAt: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
+  });
+
+  await emailService.sendVerificationEmail(user.email, user.name, rawToken);
+}
+
 export async function registerUser(input: RegisterInput): Promise<{ user: PublicUser }> {
   const normalizedPhone = input.phone ? normalizeBdPhone(input.phone) : undefined;
-
   const existingEmail = await UserModel.findOne({ email: input.email });
-  if (existingEmail) {
-    throw new AppError(409, 'CONFLICT', 'An account with this email already exists');
-  }
 
   if (normalizedPhone) {
     const existingPhone = await UserModel.findOne({ phone: normalizedPhone });
-    if (existingPhone) {
+    if (existingPhone && String(existingPhone._id) !== String(existingEmail?._id)) {
       throw new AppError(409, 'CONFLICT', 'An account with this phone number already exists');
     }
+  }
+
+  if (existingEmail) {
+    if (existingEmail.emailVerified) {
+      throw new AppError(409, 'CONFLICT', 'An account with this email already exists');
+    }
+
+    await sendVerificationEmail(existingEmail);
+    return { user: sanitizeUser(existingEmail) };
   }
 
   const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
@@ -73,15 +90,7 @@ export async function registerUser(input: RegisterInput): Promise<{ user: Public
     phoneVerified: false,
   });
 
-  const rawToken = generateOpaqueToken();
-  await VerificationTokenModel.create({
-    userId: user._id,
-    type: 'EMAIL_VERIFY',
-    tokenHash: hashToken(rawToken),
-    expiresAt: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
-  });
-
-  await emailService.sendVerificationEmail(user.email, user.name, rawToken);
+  await sendVerificationEmail(user);
 
   return { user: sanitizeUser(user) };
 }

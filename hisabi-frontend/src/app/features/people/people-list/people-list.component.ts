@@ -4,29 +4,30 @@ import { RouterLink } from '@angular/router';
 import type { Person } from '../../../core/api/models';
 import { PeopleService } from '../../../core/api/people.service';
 import { extractApiErrorMessage } from '../../../core/utils/api-error';
-import { formatTaka } from '../../../core/utils/money';
 import { bdPhoneValidator } from '../../../core/utils/phone';
+import { TPipe } from '../../../core/i18n/t.pipe';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom-nav.component';
 
 @Component({
   selector: 'app-people-list',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, BottomNavComponent],
+  imports: [ReactiveFormsModule, RouterLink, BottomNavComponent, TPipe],
   template: `
-    <div class="min-h-[100dvh] w-full flex justify-center bg-[#F6F2EA] sm:bg-[#191B18] sm:py-6 sm:px-4">
-      <div class="w-full sm:max-w-[400px] min-h-[100dvh] sm:min-h-[820px] flex flex-col bg-[#F6F2EA] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl text-[#0F2A24] relative">
-        <div class="flex-1 px-6 pt-[calc(env(safe-area-inset-top)+18px)] pb-6 space-y-4">
+    <div class="min-h-[100dvh] w-full flex justify-center sm:items-center bg-[#F6F2EA] sm:bg-[#191B18] sm:py-6 sm:px-4">
+      <div class="w-full sm:max-w-[400px] min-h-[100dvh] app-screen-frame flex flex-col bg-[#F6F2EA] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl text-[#0F2A24] relative">
+        <div class="app-screen-scroll flex-1 min-h-0 overflow-y-auto px-6 pt-[calc(env(safe-area-inset-top)+18px)] pb-6 space-y-4">
           <!-- Header -->
           <header class="flex items-center justify-between">
             <h1 class="font-serif-display text-[26px] font-medium tracking-[-0.02em] text-[#0F2A24]">
-              People
+              {{ 'people.title' | t }}
             </h1>
             <button
               type="button"
               (click)="openAddSheet()"
               class="min-h-[40px] px-4 rounded-full bg-[#B8924A] hover:bg-[#A47F3B] text-[#0F2A24] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
-              <span>+ Add</span>
+              <span>+ {{ 'common.add' | t }}</span>
             </button>
           </header>
 
@@ -52,7 +53,7 @@ import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom
                 type="search"
                 [value]="search()"
                 (input)="onSearch($any($event.target).value)"
-                placeholder="Search by name or number"
+                [placeholder]="'people.searchPlaceholder' | t"
                 class="h-12 w-full rounded-[14px] border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] pl-10 pr-4 text-[16px] text-[#0F2A24] placeholder:text-[#5A6B65]/60 focus:outline-none focus:border-[#B8924A]"
               />
             </div>
@@ -67,7 +68,7 @@ import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom
                     : 'min-h-[32px] px-4 rounded-full text-xs font-medium text-[#5A6B65] cursor-pointer'
                 "
               >
-                Active
+                {{ 'people.active' | t }}
               </button>
               <button
                 type="button"
@@ -78,7 +79,7 @@ import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom
                     : 'min-h-[32px] px-4 rounded-full text-xs font-medium text-[#5A6B65] cursor-pointer'
                 "
               >
-                Archived
+                {{ 'people.archived' | t }}
               </button>
             </div>
           </div>
@@ -98,10 +99,10 @@ import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom
           } @else if (people().length === 0) {
             <div class="rounded-[18px] border border-[rgba(15,42,36,0.1)] bg-[#FAF7F1] px-5 py-8 text-center space-y-2">
               <p class="text-sm font-medium text-[#0F2A24]">
-                {{ showArchived() ? 'No archived contacts' : 'No contacts yet' }}
+                {{ (showArchived() ? 'people.noArchived' : 'people.noContacts') | t }}
               </p>
               <p class="text-xs text-[#5A6B65]">
-                Add people you lend to or borrow from to track balances easily.
+                {{ 'people.emptyHint' | t }}
               </p>
             </div>
           } @else {
@@ -127,23 +128,23 @@ import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom
                       (click)="restorePerson(person.id)"
                       class="shrink-0 min-h-[34px] px-3 rounded-full border border-[rgba(15,42,36,0.2)] bg-[#FAF7F1] text-xs font-semibold text-[#0F2A24] cursor-pointer"
                     >
-                      Restore
+                      {{ 'people.restore' | t }}
                     </button>
                   } @else {
                     <a [routerLink]="['/people', person.id]" class="text-right shrink-0">
                       @if ((person.totalReceivable ?? 0) > 0) {
-                        <p class="text-[11px] text-[#5A6B65]">Owes you</p>
+                        <p class="text-[11px] text-[#5A6B65]">{{ 'people.owesYou' | t }}</p>
                         <p class="text-sm font-semibold text-[#135D43]">
                           {{ formatMoney(person.totalReceivable ?? 0) }}
                         </p>
                       } @else if ((person.totalPayable ?? 0) > 0) {
-                        <p class="text-[11px] text-[#5A6B65]">You owe</p>
+                        <p class="text-[11px] text-[#5A6B65]">{{ 'people.youOwe' | t }}</p>
                         <p class="text-sm font-semibold text-[#9B3B2E]">
                           {{ formatMoney(person.totalPayable ?? 0) }}
                         </p>
                       } @else {
                         <span class="inline-block rounded-full bg-[#E8E0D0] px-2.5 py-0.5 text-[11px] font-medium text-[#5A6B65]">
-                          Settled
+                          {{ 'people.settled' | t }}
                         </span>
                       }
                     </a>
@@ -159,7 +160,7 @@ import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom
           <div class="fixed inset-0 z-40 bg-black/45 flex items-end sm:items-center justify-center">
             <div class="animate-fade-rise w-full sm:max-w-[400px] rounded-t-[28px] sm:rounded-[28px] bg-[#F6F2EA] p-6 pb-[calc(env(safe-area-inset-bottom)+24px)] space-y-4">
               <div class="flex items-center justify-between">
-                <h2 class="font-serif-display text-xl font-medium text-[#0F2A24]">Add person</h2>
+                <h2 class="font-serif-display text-xl font-medium text-[#0F2A24]">{{ 'people.addPerson' | t }}</h2>
                 <button
                   type="button"
                   (click)="closeAddSheet()"
@@ -177,7 +178,7 @@ import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom
 
               <form [formGroup]="form" (ngSubmit)="savePerson()" class="space-y-3.5" novalidate>
                 <div>
-                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">Name</label>
+                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">{{ 'people.nameLabel' | t }}</label>
                   <input
                     type="text"
                     formControlName="name"
@@ -187,7 +188,7 @@ import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom
                 </div>
 
                 <div>
-                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">Phone</label>
+                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">{{ 'people.phoneLabel' | t }}</label>
                   <input
                     type="tel"
                     formControlName="phone"
@@ -195,16 +196,16 @@ import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom
                     class="h-[50px] w-full rounded-[14px] border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] px-4 text-[16px] text-[#0F2A24] focus:outline-none focus:border-[#B8924A]"
                   />
                   @if (form.controls.phone.touched && form.controls.phone.hasError('invalidBdPhone')) {
-                    <p class="mt-1 text-xs text-[#B43C3C]">Enter a valid BD mobile number (01XXXXXXXXX).</p>
+                    <p class="mt-1 text-xs text-[#B43C3C]">{{ 'people.invalidPhone' | t }}</p>
                   }
                 </div>
 
                 <div>
-                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">Notes (optional)</label>
+                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">{{ 'people.notesLabel' | t }}</label>
                   <input
                     type="text"
                     formControlName="notes"
-                    placeholder="Friend, colleague, etc."
+                    [placeholder]="'people.notesPlaceholder' | t"
                     class="h-[50px] w-full rounded-[14px] border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] px-4 text-[16px] text-[#0F2A24] focus:outline-none focus:border-[#B8924A]"
                   />
                 </div>
@@ -214,7 +215,7 @@ import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom
                   [disabled]="form.invalid || saving()"
                   class="h-14 w-full rounded-[16px] bg-[#B8924A] hover:bg-[#A47F3B] disabled:opacity-55 text-[#0F2A24] font-semibold text-[16px] cursor-pointer"
                 >
-                  {{ saving() ? 'Saving...' : 'Save person' }}
+                  {{ (saving() ? 'common.saving' : 'people.savePerson') | t }}
                 </button>
               </form>
             </div>
@@ -228,6 +229,7 @@ import { BottomNavComponent } from '../../../shared/components/bottom-nav/bottom
 })
 export class PeopleListComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly i18n = inject(I18nService);
   private readonly peopleService = inject(PeopleService);
 
   readonly loading = signal(true);
@@ -259,7 +261,7 @@ export class PeopleListComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(extractApiErrorMessage(err, 'Could not load people'));
+        this.errorMessage.set(extractApiErrorMessage(err, this.i18n.t('people.errorLoad')));
       },
     });
   }
@@ -277,7 +279,7 @@ export class PeopleListComponent implements OnInit {
   restorePerson(id: string): void {
     this.peopleService.restore(id).subscribe({
       next: () => this.loadPeople(),
-      error: (err) => this.errorMessage.set(extractApiErrorMessage(err, 'Could not restore person')),
+      error: (err) => this.errorMessage.set(extractApiErrorMessage(err, this.i18n.t('people.errorRestore'))),
     });
   }
 
@@ -312,7 +314,7 @@ export class PeopleListComponent implements OnInit {
         },
         error: (err) => {
           this.saving.set(false);
-          this.sheetError.set(extractApiErrorMessage(err, 'Could not save person'));
+          this.sheetError.set(extractApiErrorMessage(err, this.i18n.t('people.errorSave')));
         },
       });
   }
@@ -324,7 +326,7 @@ export class PeopleListComponent implements OnInit {
   }
 
   formatMoney(paisa: number): string {
-    return formatTaka(paisa);
+    return this.i18n.formatTaka(paisa);
   }
 
   initials(name: string): string {

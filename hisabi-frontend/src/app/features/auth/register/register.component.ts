@@ -83,8 +83,8 @@ const COPY = {
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
   template: `
-    <div class="min-h-[100dvh] w-full flex justify-center bg-[#F6F2EA] sm:bg-[#191B18] sm:py-6 sm:px-4">
-      <div class="w-full sm:max-w-[400px] min-h-[100dvh] sm:min-h-0 flex flex-col bg-[#F6F2EA] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl">
+    <div class="min-h-[100dvh] w-full flex justify-center sm:items-center bg-[#F6F2EA] sm:bg-[#191B18] sm:py-6 sm:px-4">
+      <div class="w-full sm:max-w-[400px] min-h-[100dvh] app-screen-frame flex flex-col bg-[#F6F2EA] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl">
         <!-- Compact Ink-Green Ledger Header -->
         <header
           class="ledger-pattern relative px-7 pb-10 pt-[calc(env(safe-area-inset-top)+18px)] text-[#F6F2EA]"
@@ -165,7 +165,7 @@ const COPY = {
 
         <!-- Overlapping Cream Ledger Card -->
         <main
-          class="animate-fade-rise relative -mt-6 flex-1 rounded-t-[28px] bg-[#F6F2EA] px-7 pt-7 pb-[calc(env(safe-area-inset-bottom)+24px)] text-[#0F2A24]"
+          class="app-screen-scroll animate-fade-rise relative -mt-6 flex-1 min-h-0 overflow-y-auto rounded-t-[28px] bg-[#F6F2EA] px-7 pt-7 pb-[calc(env(safe-area-inset-bottom)+24px)] text-[#0F2A24]"
         >
           @if (registered()) {
             <div class="space-y-5 py-4">

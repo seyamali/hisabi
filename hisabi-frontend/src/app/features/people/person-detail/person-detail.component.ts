@@ -7,22 +7,23 @@ import type { Loan, Person } from '../../../core/api/models';
 import { PeopleService } from '../../../core/api/people.service';
 import { extractApiErrorMessage } from '../../../core/utils/api-error';
 import { buildSmsUrl, buildWhatsAppUrl } from '../../../core/utils/contact-links';
-import { formatTaka } from '../../../core/utils/money';
 import { bdPhoneValidator } from '../../../core/utils/phone';
+import { I18nService } from '../../../core/i18n/i18n.service';
+import { TPipe } from '../../../core/i18n/t.pipe';
 
 @Component({
   selector: 'app-person-detail',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, TPipe],
   template: `
-    <div class="min-h-[100dvh] w-full flex justify-center bg-[#F6F2EA] sm:bg-[#191B18] sm:py-6 sm:px-4">
-      <div class="w-full sm:max-w-[400px] min-h-[100dvh] sm:min-h-[820px] flex flex-col bg-[#F6F2EA] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl text-[#0F2A24] relative">
-        <div class="flex-1 px-6 pt-[calc(env(safe-area-inset-top)+18px)] pb-8 space-y-6">
+    <div class="min-h-[100dvh] w-full flex justify-center sm:items-center bg-[#F6F2EA] sm:bg-[#191B18] sm:py-6 sm:px-4">
+      <div class="w-full sm:max-w-[400px] min-h-[100dvh] app-screen-frame flex flex-col bg-[#F6F2EA] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl text-[#0F2A24] relative">
+        <div class="app-screen-scroll flex-1 min-h-0 overflow-y-auto px-6 pt-[calc(env(safe-area-inset-top)+18px)] pb-8 space-y-6">
           <!-- Header -->
           <header class="flex items-center justify-between">
             <a
               routerLink="/people"
-              aria-label="Back to people"
+              [attr.aria-label]="'people.backToPeople' | t"
               class="min-w-[40px] min-h-[40px] rounded-full border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] flex items-center justify-center text-[#0F2A24]"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -33,7 +34,7 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
             <button
               type="button"
               (click)="openEditSheet()"
-              aria-label="Edit person"
+              [attr.aria-label]="'people.editPerson' | t"
               class="min-w-[40px] min-h-[40px] rounded-full border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] flex items-center justify-center text-[#0F2A24] cursor-pointer"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -73,7 +74,7 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
                       <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
                     </svg>
                   </span>
-                  <span>Call</span>
+                  <span>{{ 'people.call' | t }}</span>
                 </a>
 
                 <button
@@ -109,13 +110,13 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
             <!-- Owes you / You owe Tiles -->
             <section class="grid grid-cols-2 gap-3">
               <div class="rounded-[16px] border border-[rgba(15,42,36,0.12)] bg-[#FAF7F1] p-4">
-                <p class="text-xs text-[#5A6B65]">Owes you</p>
+                <p class="text-xs text-[#5A6B65]">{{ 'people.owesYou' | t }}</p>
                 <p class="mt-1.5 text-[22px] font-semibold text-[#135D43]">
                   {{ formatMoney(totalReceivable()) }}
                 </p>
               </div>
               <div class="rounded-[16px] border border-[rgba(15,42,36,0.12)] bg-[#FAF7F1] p-4">
-                <p class="text-xs text-[#5A6B65]">You owe</p>
+                <p class="text-xs text-[#5A6B65]">{{ 'people.youOwe' | t }}</p>
                 <p
                   class="mt-1.5 text-[22px] font-semibold"
                   [class]="totalPayable() > 0 ? 'text-[#9B3B2E]' : 'text-[#5A6B65]'"
@@ -129,20 +130,20 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
             <section class="space-y-3">
               <div class="flex items-center justify-between">
                 <h2 class="font-serif-display text-[19px] font-medium text-[#0F2A24]">
-                  Loans with {{ firstName() }}
+                  {{ 'people.loansWith' | t:{ name: firstName() } }}
                 </h2>
                 <a
                   routerLink="/loans/new"
                   [queryParams]="{ personId: p.id }"
                   class="text-xs font-semibold text-[#9A7432] hover:text-[#B8924A]"
                 >
-                  + New
+                  + {{ 'common.new' | t }}
                 </a>
               </div>
 
               @if (loans().length === 0) {
                 <p class="text-xs text-[#5A6B65] rounded-[16px] border border-[rgba(15,42,36,0.1)] bg-[#FAF7F1] p-4 text-center">
-                  No loans with {{ p.name }} yet.
+                  {{ 'people.noLoansWith' | t:{ name: p.name } }}
                 </p>
               } @else {
                 <div class="divide-y divide-[rgba(15,42,36,0.1)]">
@@ -153,11 +154,11 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
                     >
                       <div class="min-w-0">
                         <p class="text-[15px] font-medium text-[#0F2A24] truncate">
-                          {{ loan.description || (loan.type === 'GIVEN' ? 'Loan given' : 'Loan taken') }}
+                          {{ loan.description || (loan.type === 'GIVEN' ? ('people.loanGiven' | t) : ('people.loanTaken' | t)) }}
                         </p>
                         <p class="text-xs text-[#5A6B65]">
-                          {{ loan.type === 'GIVEN' ? 'I gave' : 'I took' }} ·
-                          {{ loan.dueDate ? 'Due ' + formatShortDate(loan.dueDate) : 'No due date' }}
+                          {{ (loan.type === 'GIVEN' ? 'people.iGave' : 'people.iTook') | t }} ·
+                          {{ loan.dueDate ? ('people.dueDate' | t:{ date: formatShortDate(loan.dueDate) }) : ('people.noDueDate' | t) }}
                         </p>
                       </div>
                       <div class="text-right shrink-0 space-y-1">
@@ -168,7 +169,7 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
                           {{ formatMoney(loan.outstanding) }}
                         </p>
                         <span class="inline-block rounded-full bg-[#EFE3C8] px-2 py-0.5 text-[10px] font-semibold text-[#6E4F1A]">
-                          {{ loan.status.charAt(0) + loan.status.slice(1).toLowerCase() }}
+                          {{ loanStatusLabel(loan.status) }}
                         </span>
                       </div>
                     </a>
@@ -184,7 +185,7 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
                 (click)="confirmArchiveOpen.set(true)"
                 class="min-h-[44px] px-4 text-xs font-medium text-[#9B3B2E] hover:underline cursor-pointer"
               >
-                {{ p.archived ? 'Restore this person' : 'Archive this person' }}
+                {{ (p.archived ? 'people.restoreThisPerson' : 'people.archiveThisPerson') | t }}
               </button>
             </div>
           }
@@ -195,13 +196,11 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
           <div class="fixed inset-0 z-40 bg-black/45 flex items-center justify-center px-6">
             <div class="w-full max-w-[340px] rounded-[24px] bg-[#F6F2EA] p-6 space-y-4">
               <h2 class="font-serif-display text-lg font-medium text-[#0F2A24]">
-                {{ p.archived ? 'Restore ' + p.name + '?' : 'Archive ' + p.name + '?' }}
+                {{ (p.archived ? 'people.restoreConfirmTitle' : 'people.archiveConfirmTitle') | t:{ name: p.name } }}
               </h2>
               <p class="text-xs text-[#5A6B65] leading-relaxed">
                 {{
-                  p.archived
-                    ? 'They will reappear in your active contacts and loan picker.'
-                    : 'They will be hidden from your active contacts and loan picker, but their loans and history will be kept.'
+                  (p.archived ? 'people.restoreConfirmBody' : 'people.archiveConfirmBody') | t
                 }}
               </p>
               <div class="grid grid-cols-2 gap-3 pt-1">
@@ -210,14 +209,14 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
                   (click)="confirmArchiveOpen.set(false)"
                   class="h-11 rounded-xl border border-[rgba(15,42,36,0.2)] text-xs font-semibold text-[#0F2A24] cursor-pointer"
                 >
-                  Cancel
+                  {{ 'common.cancel' | t }}
                 </button>
                 <button
                   type="button"
                   (click)="confirmToggleArchive()"
                   class="h-11 rounded-xl bg-[#9B3B2E] text-xs font-semibold text-white cursor-pointer"
                 >
-                  {{ p.archived ? 'Restore' : 'Archive' }}
+                  {{ (p.archived ? 'people.restore' : 'people.archive') | t }}
                 </button>
               </div>
             </div>
@@ -229,7 +228,7 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
           <div class="fixed inset-0 z-40 bg-black/45 flex items-end sm:items-center justify-center">
             <div class="w-full sm:max-w-[400px] rounded-t-[28px] sm:rounded-[28px] bg-[#F6F2EA] p-6 pb-[calc(env(safe-area-inset-bottom)+24px)] space-y-4">
               <div class="flex items-center justify-between">
-                <h2 class="font-serif-display text-xl font-medium text-[#0F2A24]">Edit person</h2>
+                <h2 class="font-serif-display text-xl font-medium text-[#0F2A24]">{{ 'people.editPerson' | t }}</h2>
                 <button
                   type="button"
                   (click)="editSheetOpen.set(false)"
@@ -241,7 +240,7 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
 
               <form [formGroup]="editForm" (ngSubmit)="saveEdit()" class="space-y-3" novalidate>
                 <div>
-                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">Name</label>
+                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">{{ 'people.nameLabel' | t }}</label>
                   <input
                     type="text"
                     formControlName="name"
@@ -249,7 +248,7 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
                   />
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">Phone</label>
+                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">{{ 'people.phoneLabel' | t }}</label>
                   <input
                     type="tel"
                     formControlName="phone"
@@ -261,7 +260,7 @@ import { bdPhoneValidator } from '../../../core/utils/phone';
                   [disabled]="editForm.invalid || savingEdit()"
                   class="h-14 w-full rounded-[16px] bg-[#B8924A] text-[#0F2A24] font-semibold text-[15px] cursor-pointer disabled:opacity-50"
                 >
-                  {{ savingEdit() ? 'Saving...' : 'Save changes' }}
+                  {{ (savingEdit() ? 'common.saving' : 'people.saveChanges') | t }}
                 </button>
               </form>
             </div>
@@ -277,6 +276,7 @@ export class PersonDetailComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly peopleService = inject(PeopleService);
   private readonly loansService = inject(LoansService);
+  private readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
@@ -331,7 +331,7 @@ export class PersonDetailComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(extractApiErrorMessage(err, 'Could not load contact'));
+        this.errorMessage.set(extractApiErrorMessage(err, this.i18n.t('people.errorLoad')));
       },
     });
   }
@@ -364,7 +364,7 @@ export class PersonDetailComponent implements OnInit {
       },
       error: (err) => {
         this.savingEdit.set(false);
-        this.errorMessage.set(extractApiErrorMessage(err, 'Could not update contact'));
+        this.errorMessage.set(extractApiErrorMessage(err, this.i18n.t('people.errorUpdate')));
       },
     });
   }
@@ -376,20 +376,20 @@ export class PersonDetailComponent implements OnInit {
     const req = p.archived ? this.peopleService.restore(p.id) : this.peopleService.archive(p.id);
     req.subscribe({
       next: () => void this.router.navigate(['/people']),
-      error: (err) => this.errorMessage.set(extractApiErrorMessage(err, 'Action failed')),
+      error: (err) => this.errorMessage.set(extractApiErrorMessage(err, this.i18n.t('people.errorAction'))),
     });
   }
 
   formatMoney(paisa: number): string {
-    return formatTaka(paisa);
+    return this.i18n.formatTaka(paisa);
   }
 
   formatShortDate(iso: string): string {
-    return new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Dhaka',
-      day: 'numeric',
-      month: 'short',
-    }).format(new Date(iso));
+    return this.i18n.formatDate(iso, 'short');
+  }
+
+  loanStatusLabel(status: Loan['status']): string {
+    return this.i18n.t(`loans.${status.toLowerCase()}`);
   }
 
   initials(name: string): string {

@@ -4,10 +4,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LoansService } from '../../../core/api/loans.service';
 import type { LoanType, Person } from '../../../core/api/models';
 import { PeopleService } from '../../../core/api/people.service';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { toAsciiDigits } from '../../../core/i18n/digits';
 import { TPipe } from '../../../core/i18n/t.pipe';
 import { extractApiErrorMessage } from '../../../core/utils/api-error';
 import { paisaToTaka, takaToPaisa } from '../../../core/utils/money';
+import { parseVCardContacts, toBdPhoneInputValue, type PhoneContactEntry } from '../../../core/utils/phone-contact';
 import { bdPhoneValidator, normalizeBdPhone } from '../../../core/utils/phone';
 
 type DuePreset = '1w' | '2w' | '1m' | 'none' | 'custom';
@@ -17,9 +19,9 @@ type DuePreset = '1w' | '2w' | '1m' | 'none' | 'custom';
   standalone: true,
   imports: [ReactiveFormsModule, FormsModule, RouterLink, TPipe],
   template: `
-    <div class="min-h-[100dvh] w-full flex justify-center bg-[#F6F2EA] sm:bg-[#191B18] sm:py-6 sm:px-4">
-      <div class="w-full sm:max-w-[400px] min-h-[100dvh] sm:min-h-[820px] flex flex-col bg-[#F6F2EA] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl text-[#0F2A24] relative">
-        <div class="flex-1 px-6 pt-[calc(env(safe-area-inset-top)+18px)] pb-8 space-y-5">
+    <div class="min-h-[100dvh] w-full flex justify-center sm:items-center bg-[#F6F2EA] sm:bg-[#191B18] sm:py-6 sm:px-4">
+      <div class="w-full sm:max-w-[400px] min-h-[100dvh] app-screen-frame flex flex-col bg-[#F6F2EA] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl text-[#0F2A24] relative">
+        <div class="app-screen-scroll flex-1 min-h-0 overflow-y-auto px-6 pt-[calc(env(safe-area-inset-top)+18px)] pb-8 space-y-5">
           <!-- Header -->
           <header class="flex items-center justify-between">
             <a
@@ -74,6 +76,13 @@ type DuePreset = '1w' | '2w' | '1m' | 'none' | 'custom';
 
             <!-- Person Section (Create mode only) -->
             @if (!editId()) {
+              <input
+                #contactFileInput
+                type="file"
+                accept=".vcf,text/vcard"
+                class="hidden"
+                (change)="onContactFileSelected($event)"
+              />
               @if (newPersonMode() || people().length === 0) {
                 <!-- Case 1: Inline New Person Card -->
                 <section class="rounded-[18px] border border-[rgba(15,42,36,0.14)] bg-[#FAF7F1] p-4 space-y-3">
@@ -87,9 +96,24 @@ type DuePreset = '1w' | '2w' | '1m' | 'none' | 'custom';
                   </div>
 
                   <div>
-                    <label class="block text-xs font-medium text-[#5A6B65] mb-1">
+                    <div class="mb-1 flex items-center justify-between">
+                      <label class="block text-xs font-medium text-[#5A6B65]">
                       {{ 'loanForm.nameLabel' | t }}
-                    </label>
+                      </label>
+                      <button
+                        type="button"
+                        (click)="choosePhoneContact(contactFileInput)"
+                        [attr.aria-label]="'loanForm.selectPhoneContact' | t"
+                        [attr.title]="'loanForm.selectPhoneContact' | t"
+                        class="h-9 w-9 rounded-[10px] border border-[rgba(15,42,36,0.16)] bg-[#F6F2EA] text-[#5A6B65] flex items-center justify-center cursor-pointer"
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect x="3" y="4" width="18" height="16" rx="2"/>
+                          <circle cx="9" cy="10" r="2.5"/>
+                          <path d="M5.5 17a3.5 3.5 0 0 1 7 0M16 9h3M16 13h3"/>
+                        </svg>
+                      </button>
+                    </div>
                     <input
                       type="text"
                       [ngModel]="newPersonName()"
@@ -193,14 +217,29 @@ type DuePreset = '1w' | '2w' | '1m' | 'none' | 'custom';
                     </div>
                   } @else {
                     <div class="rounded-[16px] border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] overflow-hidden">
-                      <input
-                        type="search"
-                        [ngModel]="personSearch()"
-                        (ngModelChange)="personSearch.set($event)"
-                        [ngModelOptions]="{ standalone: true }"
-                        [placeholder]="'loanForm.searchOrType' | t"
-                        class="h-12 w-full border-b border-[rgba(15,42,36,0.1)] bg-transparent px-4 text-[16px] text-[#0F2A24] focus:outline-none"
-                      />
+                      <div class="flex items-center border-b border-[rgba(15,42,36,0.1)]">
+                        <input
+                          type="search"
+                          [ngModel]="personSearch()"
+                          (ngModelChange)="personSearch.set($event)"
+                          [ngModelOptions]="{ standalone: true }"
+                          [placeholder]="'loanForm.searchOrType' | t"
+                          class="h-12 min-w-0 flex-1 bg-transparent px-4 text-[16px] text-[#0F2A24] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          (click)="choosePhoneContact(contactFileInput)"
+                          [attr.aria-label]="'loanForm.selectPhoneContact' | t"
+                          [attr.title]="'loanForm.selectPhoneContact' | t"
+                          class="h-9 w-9 shrink-0 mr-2 rounded-[10px] border border-[rgba(15,42,36,0.16)] bg-[#F6F2EA] text-[#5A6B65] flex items-center justify-center cursor-pointer"
+                        >
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="16" rx="2"/>
+                            <circle cx="9" cy="10" r="2.5"/>
+                            <path d="M5.5 17a3.5 3.5 0 0 1 7 0M16 9h3M16 13h3"/>
+                          </svg>
+                        </button>
+                      </div>
                       <div class="max-h-48 overflow-y-auto divide-y divide-[rgba(15,42,36,0.08)]">
                         @for (p of filteredPeople(); track p.id) {
                           <button
@@ -219,18 +258,42 @@ type DuePreset = '1w' | '2w' | '1m' | 'none' | 'custom';
                             </div>
                           </button>
                         }
-                        <button
-                          type="button"
-                          (click)="startNewFromSearch()"
-                          class="w-full px-4 py-3 flex items-center gap-2.5 text-left text-xs font-semibold text-[#9A7432] hover:bg-black/[0.03] cursor-pointer"
-                        >
-                          <span class="h-7 w-7 rounded-full bg-[#EFE3C8] text-[#5B4318] flex items-center justify-center text-sm">+</span>
-                          <span>{{ 'loanForm.addAsNew' | t:{ name: personSearch().trim() || '...' } }}</span>
-                        </button>
+                        @if (personSearch().trim()) {
+                          <button
+                            type="button"
+                            (click)="startNewFromSearch()"
+                            class="w-full px-4 py-3 flex items-center gap-2.5 text-left text-xs font-semibold text-[#9A7432] hover:bg-black/[0.03] cursor-pointer"
+                          >
+                            <span class="h-7 w-7 rounded-full bg-[#EFE3C8] text-[#5B4318] flex items-center justify-center text-sm">+</span>
+                            <span>{{ 'loanForm.addAsNew' | t:{ name: personSearch().trim() } }}</span>
+                          </button>
+                        }
                       </div>
                     </div>
                   }
                 </div>
+              }
+
+              @if (contactCandidates().length > 0) {
+                <section class="rounded-[16px] border border-[rgba(15,42,36,0.14)] bg-[#FAF7F1] p-3 space-y-2">
+                  <h3 class="text-xs font-semibold text-[#5A6B65]">{{ 'loanForm.chooseImportedContact' | t }}</h3>
+                  @for (contact of contactCandidates(); track $index) {
+                    <button
+                      type="button"
+                      (click)="selectPhoneContact(contact)"
+                      class="min-h-[48px] w-full rounded-[10px] bg-[#F6F2EA] px-3 text-left cursor-pointer"
+                    >
+                      <span class="block text-sm font-medium text-[#0F2A24]">{{ contact.name || contact.phone }}</span>
+                      @if (contact.name && contact.phone) {
+                        <span class="block text-xs text-[#5A6B65]">{{ contact.phone }}</span>
+                      }
+                    </button>
+                  }
+                </section>
+              }
+
+              @if (contactImportError()) {
+                <p class="text-xs text-[#B43C3C]" role="alert">{{ contactImportError() }}</p>
               }
             }
 
@@ -258,8 +321,8 @@ type DuePreset = '1w' | '2w' | '1m' | 'none' | 'custom';
 
             <!-- Loan Date & Due Date -->
             <div class="space-y-2.5">
-              <div class="grid grid-cols-2 gap-3">
-                <div>
+              <div class="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
+                <div class="min-w-0">
                   <label for="loan-date" class="block text-xs font-medium text-[#5A6B65] mb-1.5">
                     {{ 'loanForm.loanDate' | t }}
                   </label>
@@ -268,10 +331,10 @@ type DuePreset = '1w' | '2w' | '1m' | 'none' | 'custom';
                     type="date"
                     formControlName="loanDate"
                     (change)="onDateManualChange()"
-                    class="h-[50px] w-full rounded-[14px] border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] px-3 text-[14px] text-[#0F2A24] focus:outline-none focus:border-[#B8924A]"
+                    class="h-[50px] min-w-0 w-full rounded-[14px] border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] px-3 text-[14px] text-[#0F2A24] focus:outline-none focus:border-[#B8924A]"
                   />
                 </div>
-                <div>
+                <div class="min-w-0">
                   <label for="due-date" class="block text-xs font-medium text-[#5A6B65] mb-1.5">
                     {{ 'loanForm.dueDate' | t }} <span class="font-normal opacity-75">({{ 'common.optional' | t }})</span>
                   </label>
@@ -280,7 +343,7 @@ type DuePreset = '1w' | '2w' | '1m' | 'none' | 'custom';
                     type="date"
                     formControlName="dueDate"
                     (change)="duePreset.set('custom')"
-                    class="h-[50px] w-full rounded-[14px] border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] px-3 text-[14px] text-[#0F2A24] focus:outline-none focus:border-[#B8924A]"
+                    class="h-[50px] min-w-0 w-full rounded-[14px] border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] px-3 text-[14px] text-[#0F2A24] focus:outline-none focus:border-[#B8924A]"
                   />
                 </div>
               </div>
@@ -367,6 +430,7 @@ export class LoanFormComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly loansService = inject(LoansService);
   private readonly peopleService = inject(PeopleService);
+  private readonly i18n = inject(I18nService);
 
   readonly editId = signal<string | null>(null);
   readonly hasRepayments = signal(false);
@@ -374,6 +438,8 @@ export class LoanFormComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly people = signal<Person[]>([]);
   readonly personSearch = signal('');
+  readonly contactCandidates = signal<PhoneContactEntry[]>([]);
+  readonly contactImportError = signal<string | null>(null);
   readonly duePreset = signal<DuePreset>('2w');
 
   readonly newPersonMode = signal(false);
@@ -495,6 +561,77 @@ export class LoanFormComponent implements OnInit {
     this.newPersonPhone.set('');
     this.ignoreDuplicate.set(false);
     this.newPersonMode.set(true);
+  }
+
+  async choosePhoneContact(fileInput: HTMLInputElement): Promise<void> {
+    this.contactImportError.set(null);
+    const contactPicker = (navigator as Navigator & {
+      contacts?: {
+        select: (
+          properties: string[],
+          options: { multiple: boolean },
+        ) => Promise<Array<{ name?: string[]; tel?: string[] }>>;
+      };
+    }).contacts;
+
+    if (contactPicker?.select) {
+      try {
+        const [contact] = await contactPicker.select(['name', 'tel'], { multiple: false });
+        if (contact) {
+          this.selectPhoneContact({
+            name: contact.name?.[0]?.trim() ?? '',
+            phone: contact.tel?.[0]?.trim() ?? '',
+          });
+        }
+      } catch (error) {
+        if ((error as { name?: string }).name !== 'AbortError') {
+          fileInput.click();
+        }
+      }
+      return;
+    }
+
+    fileInput.click();
+  }
+
+  onContactFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    void file.text().then((contents) => {
+      const contacts = parseVCardContacts(contents);
+      if (contacts.length === 0) {
+        this.contactImportError.set(this.i18n.t('loanForm.contactImportFailed'));
+        return;
+      }
+      this.contactCandidates.set(contacts);
+      if (contacts.length === 1) this.selectPhoneContact(contacts[0]);
+    }).catch(() => {
+      this.contactImportError.set(this.i18n.t('loanForm.contactImportFailed'));
+    });
+  }
+
+  selectPhoneContact(contact: PhoneContactEntry): void {
+    const phone = toBdPhoneInputValue(contact.phone);
+    const normalizedPhone = phone ? normalizeBdPhone(phone) : '';
+    const existing = normalizedPhone
+      ? this.people().find((person) => normalizeBdPhone(person.phone) === normalizedPhone)
+      : undefined;
+
+    if (existing) {
+      this.selectPerson(existing.id);
+      this.personSearch.set('');
+    } else {
+      this.newPersonName.set(contact.name);
+      this.newPersonPhone.set(phone);
+      this.form.controls.personId.setValue('');
+      this.ignoreDuplicate.set(false);
+      this.newPersonMode.set(true);
+    }
+    this.contactCandidates.set([]);
+    this.contactImportError.set(null);
   }
 
   onNewPhoneChange(val: string): void {

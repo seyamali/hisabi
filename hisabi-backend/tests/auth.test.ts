@@ -20,6 +20,8 @@ const { VerificationTokenModel } = await import(
 let mongod: MongoMemoryServer;
 let lastVerifyToken: string | null = null;
 let lastResetToken: string | null = null;
+let failVerificationEmail = false;
+let verificationEmailCalls = 0;
 
 describe('Auth API', () => {
   beforeAll(async () => {
@@ -28,6 +30,8 @@ describe('Auth API', () => {
 
     setEmailService({
       async sendVerificationEmail(_to, _name, token) {
+        verificationEmailCalls += 1;
+        if (failVerificationEmail) throw new Error('Email delivery failed');
         lastVerifyToken = token;
       },
       async sendPasswordResetEmail(_to, _name, token) {
@@ -39,6 +43,8 @@ describe('Auth API', () => {
   beforeEach(async () => {
     lastVerifyToken = null;
     lastResetToken = null;
+    failVerificationEmail = false;
+    verificationEmailCalls = 0;
     await Promise.all([
       UserModel.deleteMany({}),
       RefreshTokenModel.deleteMany({}),
@@ -132,6 +138,37 @@ describe('Auth API', () => {
     });
     expect(dupRes.status).toBe(409);
     expect(dupRes.body.error.code).toBe('CONFLICT');
+  });
+
+  it('resends verification when signup is retried for an unverified email', async () => {
+    failVerificationEmail = true;
+    const failedRegistration = await request(app).post('/api/v1/auth/register').send({
+      name: 'Retry User',
+      email: 'retry@example.com',
+      password: 'Password123!',
+      phone: '01712345678',
+    });
+    expect(failedRegistration.status).toBe(500);
+    expect(await UserModel.exists({ email: 'retry@example.com' })).toBeTruthy();
+
+    failVerificationEmail = false;
+    const retryRegistration = await request(app).post('/api/v1/auth/register').send({
+      name: 'Retry User',
+      email: 'retry@example.com',
+      password: 'Password123!',
+      phone: '01712345678',
+    });
+
+    expect(retryRegistration.status).toBe(201);
+    expect(retryRegistration.body.user.email).toBe('retry@example.com');
+    expect(retryRegistration.body.user.emailVerified).toBe(false);
+    expect(lastVerifyToken).toBeTruthy();
+    expect(verificationEmailCalls).toBe(2);
+
+    const verifyRes = await request(app)
+      .post('/api/v1/auth/verify-email')
+      .send({ token: lastVerifyToken });
+    expect(verifyRes.status).toBe(200);
   });
 
   it('rotates refresh tokens and revokes the family on reuse detection', async () => {
