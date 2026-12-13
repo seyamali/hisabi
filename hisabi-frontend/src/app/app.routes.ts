@@ -44,32 +44,6 @@ export const routes: Routes = [
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
   },
   {
-    path: 'loans',
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/loans/loan-list/loan-list.component').then((m) => m.LoanListComponent),
-  },
-  {
-    path: 'loans/new',
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/loans/loan-form/loan-form.component').then((m) => m.LoanFormComponent),
-  },
-  {
-    path: 'loans/:id',
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/loans/loan-detail/loan-detail.component').then(
-        (m) => m.LoanDetailComponent,
-      ),
-  },
-  {
-    path: 'loans/:id/edit',
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/loans/loan-form/loan-form.component').then((m) => m.LoanFormComponent),
-  },
-  {
     path: 'people',
     canActivate: [authGuard],
     loadComponent: () =>
@@ -83,6 +57,14 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/people/person-detail/person-detail.component').then(
         (m) => m.PersonDetailComponent,
+      ),
+  },
+  {
+    path: 'bulk-reminders',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/people/bulk-reminders/bulk-reminders.component').then(
+        (m) => m.BulkRemindersComponent,
       ),
   },
   {

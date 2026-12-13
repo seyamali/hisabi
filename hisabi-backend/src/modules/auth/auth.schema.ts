@@ -25,6 +25,7 @@ export const loginSchema = z
   .object({
     email: z.string().trim().email('Valid email is required').toLowerCase(),
     password: z.string().min(1, 'Password is required'),
+    rememberMe: z.boolean().default(false),
   })
   .strict();
 

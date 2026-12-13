@@ -134,7 +134,7 @@ export async function resendVerificationEmail(email: string): Promise<void> {
 export async function loginUser(
   input: LoginInput,
   userAgent?: string,
-): Promise<{ accessToken: string; refreshToken: string; user: PublicUser }> {
+): Promise<{ accessToken: string; refreshToken: string; user: PublicUser; rememberMe: boolean }> {
   const user = await UserModel.findOne({ email: input.email });
   if (!user) {
     throw new AppError(401, 'UNAUTHORIZED', 'Invalid email or password');
@@ -157,16 +157,17 @@ export async function loginUser(
     tokenHash: hashToken(refreshToken),
     familyId: crypto.randomUUID(),
     expiresAt: getRefreshExpiresAt(),
+    rememberMe: input.rememberMe,
     ...(userAgent ? { userAgent } : {}),
   });
 
-  return { accessToken, refreshToken, user: sanitizeUser(user) };
+  return { accessToken, refreshToken, user: sanitizeUser(user), rememberMe: input.rememberMe };
 }
 
 export async function rotateRefreshToken(
   rawToken: string,
   userAgent?: string,
-): Promise<{ accessToken: string; refreshToken: string }> {
+): Promise<{ accessToken: string; refreshToken: string; rememberMe: boolean }> {
   const tokenHash = hashToken(rawToken);
   const existing = await RefreshTokenModel.findOne({ tokenHash });
 
@@ -196,11 +197,16 @@ export async function rotateRefreshToken(
     tokenHash: hashToken(newRefreshToken),
     familyId: existing.familyId,
     expiresAt: getRefreshExpiresAt(),
+    rememberMe: existing.rememberMe,
     ...(userAgent ? { userAgent } : {}),
   });
 
   const accessToken = signAccessToken(String(existing.userId));
-  return { accessToken, refreshToken: newRefreshToken };
+  return {
+    accessToken,
+    refreshToken: newRefreshToken,
+    rememberMe: existing.rememberMe,
+  };
 }
 
 export async function logoutUser(rawToken?: string): Promise<void> {

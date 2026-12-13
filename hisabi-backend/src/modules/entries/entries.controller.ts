@@ -1,27 +1,11 @@
 import type { NextFunction, Response } from 'express';
 import type { AuthenticatedRequest } from '../../middleware/auth.js';
 import { AppError } from '../../utils/AppError.js';
-import * as repaymentsService from './repayments.service.js';
+import * as entriesService from './entries.service.js';
 
 function getUserId(req: AuthenticatedRequest): string {
   if (!req.userId) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
   return req.userId;
-}
-
-export async function listByLoan(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const items = await repaymentsService.listRepaymentsForLoan(
-      getUserId(req),
-      String(req.params['id']),
-    );
-    res.status(200).json({ items });
-  } catch (err) {
-    next(err);
-  }
 }
 
 export async function create(
@@ -30,42 +14,42 @@ export async function create(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const result = await repaymentsService.addRepayment(
+    const data = await entriesService.createEntry(
       getUserId(req),
       String(req.params['id']),
       req.body,
     );
-    res.status(201).json(result);
+    res.status(201).json(data);
   } catch (err) {
     next(err);
   }
 }
 
-export async function voidOne(
+export async function update(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
-    await repaymentsService.voidRepayment(
+    const data = await entriesService.updateEntry(
       getUserId(req),
       String(req.params['id']),
-      req.body?.reason,
+      req.body,
     );
-    res.status(200).json({ message: 'Repayment voided' });
+    res.status(200).json(data);
   } catch (err) {
     next(err);
   }
 }
 
-export async function removeOne(
+export async function remove(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
-    await repaymentsService.deleteRepayment(getUserId(req), String(req.params['id']));
-    res.status(200).json({ message: 'Repayment deleted' });
+    await entriesService.deleteEntry(getUserId(req), String(req.params['id']));
+    res.status(200).json({ message: 'Entry deleted' });
   } catch (err) {
     next(err);
   }

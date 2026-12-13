@@ -8,6 +8,7 @@ import type { User } from '../api/models';
 export interface LoginPayload {
   email: string;
   password: string;
+  rememberMe: boolean;
 }
 
 export interface RegisterPayload {

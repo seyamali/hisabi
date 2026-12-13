@@ -6,14 +6,14 @@ import * as authService from './auth.service.js';
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
 
-function getRefreshCookieOptions(): CookieOptions {
+function getRefreshCookieOptions(rememberMe = false): CookieOptions {
   const options: CookieOptions = {
     httpOnly: true,
     secure: env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/api/v1/auth',
-    maxAge: env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
   };
+  if (rememberMe) options.maxAge = env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000;
   if (env.COOKIE_DOMAIN) {
     options.domain = env.COOKIE_DOMAIN;
   }
@@ -73,7 +73,7 @@ export async function login(req: Request, res: Response, next: NextFunction): Pr
   try {
     const userAgent = req.get('user-agent');
     const result = await authService.loginUser(req.body, userAgent);
-    res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions());
+    res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions(result.rememberMe));
     res.status(200).json({
       accessToken: result.accessToken,
       user: result.user,
@@ -92,7 +92,7 @@ export async function refresh(req: Request, res: Response, next: NextFunction): 
 
     const userAgent = req.get('user-agent');
     const result = await authService.rotateRefreshToken(rawToken, userAgent);
-    res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions());
+    res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, getRefreshCookieOptions(result.rememberMe));
     res.status(200).json({ accessToken: result.accessToken });
   } catch (err) {
     clearRefreshCookie(res);

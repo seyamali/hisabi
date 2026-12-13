@@ -1,401 +1,445 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
-import { LoansService } from '../../../core/api/loans.service';
-import type { Loan, Person } from '../../../core/api/models';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { EntriesService } from '../../../core/api/entries.service';
+import type { LedgerEntry, LedgerPerson } from '../../../core/api/models';
 import { PeopleService } from '../../../core/api/people.service';
-import { extractApiErrorMessage } from '../../../core/utils/api-error';
-import { buildSmsUrl, buildWhatsAppUrl } from '../../../core/utils/contact-links';
-import { bdPhoneValidator } from '../../../core/utils/phone';
+import { AuthService } from '../../../core/auth/auth.service';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
+import { NotificationService } from '../../../core/ui/notification.service';
+import { buildSmsUrl, buildWhatsAppUrl } from '../../../core/utils/contact-links';
+import { renderTemplate } from '../../../core/utils/message-templates';
+
+type MessageChannel = 'sms' | 'whatsapp';
 
 @Component({
   selector: 'app-person-detail',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, TPipe],
-  template: `
-    <div class="min-h-[100dvh] w-full flex justify-center sm:items-center bg-[#F6F2EA] sm:bg-[#191B18] sm:py-6 sm:px-4">
-      <div class="w-full sm:max-w-[400px] min-h-[100dvh] app-screen-frame flex flex-col bg-[#F6F2EA] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl text-[#0F2A24] relative">
-        <div class="app-screen-scroll flex-1 min-h-0 overflow-y-auto px-6 pt-[calc(env(safe-area-inset-top)+18px)] pb-8 space-y-6">
-          <!-- Header -->
-          <header class="flex items-center justify-between">
-            <a
-              routerLink="/people"
-              [attr.aria-label]="'people.backToPeople' | t"
-              class="min-w-[40px] min-h-[40px] rounded-full border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] flex items-center justify-center text-[#0F2A24]"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M15 18l-6-6 6-6"/>
-              </svg>
-            </a>
-
-            <button
-              type="button"
-              (click)="openEditSheet()"
-              [attr.aria-label]="'people.editPerson' | t"
-              class="min-w-[40px] min-h-[40px] rounded-full border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] flex items-center justify-center text-[#0F2A24] cursor-pointer"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 20h9"/>
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-              </svg>
-            </button>
-          </header>
-
-          @if (loading()) {
-            <div class="h-32 rounded-2xl bg-[rgba(15,42,36,0.06)] animate-pulse"></div>
-          } @else if (errorMessage()) {
-            <div class="rounded-[14px] border border-[rgba(180,60,60,0.28)] bg-[#FDF2F2] p-4 text-sm text-[#B43C3C]">
-              {{ errorMessage() }}
-            </div>
-          } @else if (person(); as p) {
-            <!-- Centered Identity & Round Actions -->
-            <section class="text-center space-y-4">
-              <div class="mx-auto h-16 w-16 rounded-full bg-[#E2EFE8] text-[#135D43] text-lg font-semibold flex items-center justify-center">
-                {{ initials(p.name) }}
-              </div>
-              <div>
-                <h1 class="font-serif-display text-[26px] font-medium text-[#0F2A24] leading-tight">
-                  {{ p.name }}
-                </h1>
-                <p class="text-sm text-[#5A6B65] mt-0.5">{{ p.phone }}</p>
-              </div>
-
-              <!-- Round Call, SMS (brass), WhatsApp Buttons -->
-              <div class="flex items-center justify-center gap-6 pt-1">
-                <a
-                  [href]="'tel:' + p.phone"
-                  class="flex flex-col items-center gap-1.5 text-xs font-medium text-[#5A6B65]"
-                >
-                  <span class="h-12 w-12 rounded-full border border-[rgba(15,42,36,0.22)] bg-[#FAF7F1] flex items-center justify-center text-[#0F2A24]">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
-                    </svg>
-                  </span>
-                  <span>{{ 'people.call' | t }}</span>
-                </a>
-
-                <button
-                  type="button"
-                  (click)="openSms(p)"
-                  class="flex flex-col items-center gap-1.5 text-xs font-medium text-[#0F2A24] cursor-pointer"
-                >
-                  <span class="h-12 w-12 rounded-full bg-[#B8924A] hover:bg-[#A47F3B] flex items-center justify-center text-[#0F2A24]">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                    </svg>
-                  </span>
-                  <span>SMS</span>
-                </button>
-
-                <button
-                  type="button"
-                  (click)="openWhatsApp(p)"
-                  class="flex flex-col items-center gap-1.5 text-xs font-medium text-[#5A6B65] cursor-pointer"
-                >
-                  <span class="h-12 w-12 rounded-full border border-[rgba(15,42,36,0.22)] bg-[#FAF7F1] flex items-center justify-center text-[#0F2A24]">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                      <circle cx="12" cy="12" r="9"/>
-                      <path d="M8 12h8"/>
-                      <path d="M12 8v8"/>
-                    </svg>
-                  </span>
-                  <span>WhatsApp</span>
-                </button>
-              </div>
-            </section>
-
-            <!-- Owes you / You owe Tiles -->
-            <section class="grid grid-cols-2 gap-3">
-              <div class="rounded-[16px] border border-[rgba(15,42,36,0.12)] bg-[#FAF7F1] p-4">
-                <p class="text-xs text-[#5A6B65]">{{ 'people.owesYou' | t }}</p>
-                <p class="mt-1.5 text-[22px] font-semibold text-[#135D43]">
-                  {{ formatMoney(totalReceivable()) }}
-                </p>
-              </div>
-              <div class="rounded-[16px] border border-[rgba(15,42,36,0.12)] bg-[#FAF7F1] p-4">
-                <p class="text-xs text-[#5A6B65]">{{ 'people.youOwe' | t }}</p>
-                <p
-                  class="mt-1.5 text-[22px] font-semibold"
-                  [class]="totalPayable() > 0 ? 'text-[#9B3B2E]' : 'text-[#5A6B65]'"
-                >
-                  {{ formatMoney(totalPayable()) }}
-                </p>
-              </div>
-            </section>
-
-            <!-- Loans with this person -->
-            <section class="space-y-3">
-              <div class="flex items-center justify-between">
-                <h2 class="font-serif-display text-[19px] font-medium text-[#0F2A24]">
-                  {{ 'people.loansWith' | t:{ name: firstName() } }}
-                </h2>
-                <a
-                  routerLink="/loans/new"
-                  [queryParams]="{ personId: p.id }"
-                  class="text-xs font-semibold text-[#9A7432] hover:text-[#B8924A]"
-                >
-                  + {{ 'common.new' | t }}
-                </a>
-              </div>
-
-              @if (loans().length === 0) {
-                <p class="text-xs text-[#5A6B65] rounded-[16px] border border-[rgba(15,42,36,0.1)] bg-[#FAF7F1] p-4 text-center">
-                  {{ 'people.noLoansWith' | t:{ name: p.name } }}
-                </p>
-              } @else {
-                <div class="divide-y divide-[rgba(15,42,36,0.1)]">
-                  @for (loan of loans(); track loan.id) {
-                    <a
-                      [routerLink]="['/loans', loan.id]"
-                      class="py-3 flex items-center justify-between gap-3 hover:bg-black/[0.02]"
-                    >
-                      <div class="min-w-0">
-                        <p class="text-[15px] font-medium text-[#0F2A24] truncate">
-                          {{ loan.description || (loan.type === 'GIVEN' ? ('people.loanGiven' | t) : ('people.loanTaken' | t)) }}
-                        </p>
-                        <p class="text-xs text-[#5A6B65]">
-                          {{ (loan.type === 'GIVEN' ? 'people.iGave' : 'people.iTook') | t }} ·
-                          {{ loan.dueDate ? ('people.dueDate' | t:{ date: formatShortDate(loan.dueDate) }) : ('people.noDueDate' | t) }}
-                        </p>
-                      </div>
-                      <div class="text-right shrink-0 space-y-1">
-                        <p
-                          class="text-sm font-semibold"
-                          [class]="loan.type === 'GIVEN' ? 'text-[#135D43]' : 'text-[#9B3B2E]'"
-                        >
-                          {{ formatMoney(loan.outstanding) }}
-                        </p>
-                        <span class="inline-block rounded-full bg-[#EFE3C8] px-2 py-0.5 text-[10px] font-semibold text-[#6E4F1A]">
-                          {{ loanStatusLabel(loan.status) }}
-                        </span>
-                      </div>
-                    </a>
-                  }
-                </div>
-              }
-            </section>
-
-            <!-- Archive / Restore Action -->
-            <div class="pt-4 text-center">
-              <button
-                type="button"
-                (click)="confirmArchiveOpen.set(true)"
-                class="min-h-[44px] px-4 text-xs font-medium text-[#9B3B2E] hover:underline cursor-pointer"
-              >
-                {{ (p.archived ? 'people.restoreThisPerson' : 'people.archiveThisPerson') | t }}
-              </button>
-            </div>
-          }
-        </div>
-
-        <!-- Archive Confirmation Modal -->
-        @if (confirmArchiveOpen() && person(); as p) {
-          <div class="fixed inset-0 z-40 bg-black/45 flex items-center justify-center px-6">
-            <div class="w-full max-w-[340px] rounded-[24px] bg-[#F6F2EA] p-6 space-y-4">
-              <h2 class="font-serif-display text-lg font-medium text-[#0F2A24]">
-                {{ (p.archived ? 'people.restoreConfirmTitle' : 'people.archiveConfirmTitle') | t:{ name: p.name } }}
-              </h2>
-              <p class="text-xs text-[#5A6B65] leading-relaxed">
-                {{
-                  (p.archived ? 'people.restoreConfirmBody' : 'people.archiveConfirmBody') | t
-                }}
-              </p>
-              <div class="grid grid-cols-2 gap-3 pt-1">
-                <button
-                  type="button"
-                  (click)="confirmArchiveOpen.set(false)"
-                  class="h-11 rounded-xl border border-[rgba(15,42,36,0.2)] text-xs font-semibold text-[#0F2A24] cursor-pointer"
-                >
-                  {{ 'common.cancel' | t }}
-                </button>
-                <button
-                  type="button"
-                  (click)="confirmToggleArchive()"
-                  class="h-11 rounded-xl bg-[#9B3B2E] text-xs font-semibold text-white cursor-pointer"
-                >
-                  {{ (p.archived ? 'people.restore' : 'people.archive') | t }}
-                </button>
-              </div>
-            </div>
-          </div>
-        }
-
-        <!-- Edit Person Sheet -->
-        @if (editSheetOpen()) {
-          <div class="fixed inset-0 z-40 bg-black/45 flex items-end sm:items-center justify-center">
-            <div class="w-full sm:max-w-[400px] rounded-t-[28px] sm:rounded-[28px] bg-[#F6F2EA] p-6 pb-[calc(env(safe-area-inset-bottom)+24px)] space-y-4">
-              <div class="flex items-center justify-between">
-                <h2 class="font-serif-display text-xl font-medium text-[#0F2A24]">{{ 'people.editPerson' | t }}</h2>
-                <button
-                  type="button"
-                  (click)="editSheetOpen.set(false)"
-                  class="min-w-[40px] min-h-[40px] rounded-full border border-[rgba(15,42,36,0.14)] text-[#5A6B65] flex items-center justify-center cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <form [formGroup]="editForm" (ngSubmit)="saveEdit()" class="space-y-3" novalidate>
-                <div>
-                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">{{ 'people.nameLabel' | t }}</label>
-                  <input
-                    type="text"
-                    formControlName="name"
-                    class="h-[50px] w-full rounded-[14px] border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] px-4 text-[16px]"
-                  />
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-[#5A6B65] mb-1">{{ 'people.phoneLabel' | t }}</label>
-                  <input
-                    type="tel"
-                    formControlName="phone"
-                    class="h-[50px] w-full rounded-[14px] border border-[rgba(15,42,36,0.16)] bg-[#FAF7F1] px-4 text-[16px]"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  [disabled]="editForm.invalid || savingEdit()"
-                  class="h-14 w-full rounded-[16px] bg-[#B8924A] text-[#0F2A24] font-semibold text-[15px] cursor-pointer disabled:opacity-50"
-                >
-                  {{ (savingEdit() ? 'common.saving' : 'people.saveChanges') | t }}
-                </button>
-              </form>
-            </div>
-          </div>
-        }
-      </div>
-    </div>
-  `,
+  templateUrl: './person-detail.component.html',
+  styleUrl: './person-detail.component.css',
 })
 export class PersonDetailComponent implements OnInit {
-  private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly notify = inject(NotificationService);
   private readonly peopleService = inject(PeopleService);
-  private readonly loansService = inject(LoansService);
-  private readonly i18n = inject(I18nService);
-
+  private readonly entriesService = inject(EntriesService);
+  private readonly auth = inject(AuthService);
+  private readonly fb = inject(FormBuilder);
+  readonly i18n = inject(I18nService);
+  readonly person = signal<LedgerPerson | null>(null);
+  readonly entries = signal<LedgerEntry[]>([]);
   readonly loading = signal(true);
-  readonly errorMessage = signal<string | null>(null);
-  readonly person = signal<Person | null>(null);
-  readonly loans = signal<Loan[]>([]);
-  readonly confirmArchiveOpen = signal(false);
-  readonly editSheetOpen = signal(false);
-  readonly savingEdit = signal(false);
-
-  readonly editForm = this.fb.nonNullable.group({
-    name: ['', [Validators.required]],
-    phone: ['', [Validators.required, bdPhoneValidator]],
+  readonly saving = signal(false);
+  readonly savingPerson = signal(false);
+  readonly formError = signal('');
+  readonly personError = signal('');
+  readonly personEditorOpen = signal(false);
+  readonly showDueDate = signal(false);
+  readonly editingId = signal<string | null>(null);
+  readonly activeEntryId = signal<string | null>(null);
+  readonly channel = signal<MessageChannel>(this.savedChannel());
+  readonly form = this.fb.nonNullable.group({
+    gave: [0],
+    received: [0],
+    note: ['', Validators.maxLength(500)],
+    date: [this.nowValue(), Validators.required],
+    dueDate: [''],
+    sendMessage: [true],
   });
-
-  readonly firstName = computed(() => {
-    const full = this.person()?.name ?? '';
-    return full.trim().split(/\s+/)[0] || 'them';
+  readonly personForm = this.fb.nonNullable.group({
+    name: ['', Validators.required],
+    phone: [''],
+    type: this.fb.nonNullable.control<'CUSTOMER' | 'SUPPLIER'>('CUSTOMER'),
   });
-
-  readonly totalReceivable = computed(() =>
-    this.loans()
-      .filter((l) => l.type === 'GIVEN' && l.status !== 'CANCELLED')
-      .reduce((sum, l) => sum + l.outstanding, 0),
-  );
-
-  readonly totalPayable = computed(() =>
-    this.loans()
-      .filter((l) => l.type === 'TAKEN' && l.status !== 'CANCELLED')
-      .reduce((sum, l) => sum + l.outstanding, 0),
-  );
 
   ngOnInit(): void {
-    this.loadPerson();
+    void this.auth.getTemplates().subscribe({
+      error: (error: unknown) => this.formError.set(this.errorText(error, this.i18n.t('personDetail.templateLoadFailed'))),
+    });
+    this.load();
   }
 
-  loadPerson(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (!id) {
-      void this.router.navigate(['/people']);
+  private load(): void {
+    const id = String(this.route.snapshot.paramMap.get('id'));
+    this.loading.set(true);
+    this.peopleService.getById(id).subscribe({
+      next: (data) => {
+        this.person.set(data.person);
+        this.entries.set(data.entries);
+        this.form.controls.sendMessage.setValue(Boolean(data.person.phone));
+        this.loading.set(false);
+      },
+      error: () => {
+        this.formError.set(this.i18n.t('dashboard.loadFailed'));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  private nowValue(): string {
+    const now = new Date();
+    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 16);
+  }
+
+  clearReceived(): void {
+    if (Number(this.form.controls.gave.value) > 0) this.form.controls.received.setValue(0);
+  }
+
+  clearGave(): void {
+    if (Number(this.form.controls.received.value) > 0) this.form.controls.gave.setValue(0);
+  }
+
+  toggleSendMessage(): void {
+    this.form.controls.sendMessage.setValue(!this.form.controls.sendMessage.value);
+  }
+
+  setChannel(channel: MessageChannel): void {
+    this.channel.set(channel);
+    try {
+      localStorage.setItem('hisabi.messageChannel', channel);
+    } catch {
+      this.formError.set(this.i18n.t('personDetail.preferenceSaveFailed'));
+    }
+  }
+
+  saveEntry(): void {
+    const person = this.person();
+    if (!person || this.saving()) return;
+
+    const gaveTaka = Number(this.form.controls.gave.value || 0);
+    const receivedTaka = Number(this.form.controls.received.value || 0);
+    if ((gaveTaka > 0) === (receivedTaka > 0)) {
+      this.formError.set(this.i18n.t('personDetail.enterOneAmount'));
+      return;
+    }
+    if (gaveTaka < 0 || receivedTaka < 0) {
+      this.formError.set(this.i18n.t('personDetail.amountMustBePositive'));
       return;
     }
 
-    this.loading.set(true);
-    forkJoin({
-      detail: this.peopleService.getById(id),
-      loans: this.loansService.list({ personId: id, limit: 50 }),
+    this.saving.set(true);
+    this.formError.set('');
+    const payload = {
+      ...(gaveTaka > 0 ? { gave: Math.round(gaveTaka * 100) } : { received: Math.round(receivedTaka * 100) }),
+      ...(this.form.controls.note.value ? { note: this.form.controls.note.value } : {}),
+      date: new Date(this.form.controls.date.value).toISOString(),
+      ...(this.form.controls.dueDate.value
+        ? { dueDate: new Date(`${this.form.controls.dueDate.value}T00:00:00`).toISOString() }
+        : {}),
+    };
+    const entryId = this.editingId();
+    const request = entryId
+      ? this.entriesService.update(entryId, payload)
+      : this.entriesService.create(person.id, payload);
+    const shouldSendMessage = this.form.controls.sendMessage.value && Boolean(person.phone);
+    const selectedChannel = this.channel();
+    const amountPaisa = gaveTaka > 0 ? Math.round(gaveTaka * 100) : Math.round(receivedTaka * 100);
+    const note = this.form.controls.note.value;
+
+    request.subscribe({
+      next: (result) => {
+        this.saving.set(false);
+        this.editingId.set(null);
+        this.showDueDate.set(false);
+        this.form.reset({
+          gave: 0,
+          received: 0,
+          note: '',
+          date: this.nowValue(),
+          dueDate: '',
+          sendMessage: Boolean(person.phone),
+        });
+        this.load();
+        if (shouldSendMessage) {
+          const bal = result.personBalance;
+          const absBal = Math.abs(bal);
+          const fmt = (paisa: number) => this.i18n.formatTaka(paisa);
+          const balanceText =
+            bal > 0
+              ? `আপনার কাছে মোট ${fmt(absBal)} টাকা পাব।`
+              : bal < 0
+                ? `আমার কাছে আপনি মোট ${fmt(absBal)} টাকা পাবেন।`
+                : `হিসাব সমান (৳০)।`;
+          const key = gaveTaka > 0 ? 'AFTER_SAVE_GAVE' : 'AFTER_SAVE_RECEIVED';
+          const message = renderTemplate(
+            key,
+            'bn',
+            {
+              name: person.name,
+              amount: amountPaisa,
+              balance: absBal,
+              balanceText,
+              date: this.i18n.formatDate(new Date(), 'short'),
+              note,
+            },
+            this.auth.templates(),
+          );
+          this.openMessage(selectedChannel, person.phone, message);
+        }
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.formError.set(this.errorText(error, this.i18n.t('personDetail.entrySaveFailed')));
+      },
+    });
+  }
+
+  openPersonEditor(): void {
+    const person = this.person();
+    if (!person) return;
+    this.personError.set('');
+    this.personForm.reset({
+      name: person.name,
+      phone: person.phone,
+      type: person.type,
+    });
+    this.personEditorOpen.set(true);
+  }
+
+  savePerson(): void {
+    const person = this.person();
+    if (!person || this.personForm.invalid) return;
+    this.savingPerson.set(true);
+    this.personError.set('');
+    const value = this.personForm.getRawValue();
+    this.peopleService.update(person.id, {
+      name: value.name,
+      phone: value.phone,
+      type: value.type,
     }).subscribe({
-      next: ({ detail, loans }) => {
-        this.person.set(detail.person);
-        this.loans.set(loans.items);
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.loading.set(false);
-        this.errorMessage.set(extractApiErrorMessage(err, this.i18n.t('people.errorLoad')));
-      },
-    });
-  }
-
-  openSms(p: Person): void {
-    window.location.href = buildSmsUrl(p.phone, `Assalamu Alaikum ${p.name}, `);
-  }
-
-  openWhatsApp(p: Person): void {
-    window.open(buildWhatsAppUrl(p.phone, `Assalamu Alaikum ${p.name}, `), '_blank');
-  }
-
-  openEditSheet(): void {
-    const p = this.person();
-    if (!p) return;
-    this.editForm.setValue({ name: p.name, phone: p.phone });
-    this.editSheetOpen.set(true);
-  }
-
-  saveEdit(): void {
-    const p = this.person();
-    if (!p || this.editForm.invalid || this.savingEdit()) return;
-    this.savingEdit.set(true);
-    const { name, phone } = this.editForm.getRawValue();
-    this.peopleService.update(p.id, { name: name.trim(), phone: phone.trim() }).subscribe({
       next: (updated) => {
-        this.person.set(updated);
-        this.savingEdit.set(false);
-        this.editSheetOpen.set(false);
+        this.person.set({ ...person, ...updated });
+        this.personEditorOpen.set(false);
+        this.savingPerson.set(false);
       },
-      error: (err) => {
-        this.savingEdit.set(false);
-        this.errorMessage.set(extractApiErrorMessage(err, this.i18n.t('people.errorUpdate')));
+      error: (error: unknown) => {
+        this.savingPerson.set(false);
+        this.personError.set(this.errorText(error, this.i18n.t('people.errorUpdate')));
       },
     });
   }
 
-  confirmToggleArchive(): void {
-    const p = this.person();
-    if (!p) return;
-    this.confirmArchiveOpen.set(false);
-    const req = p.archived ? this.peopleService.restore(p.id) : this.peopleService.archive(p.id);
-    req.subscribe({
-      next: () => void this.router.navigate(['/people']),
-      error: (err) => this.errorMessage.set(extractApiErrorMessage(err, this.i18n.t('people.errorAction'))),
+  toggleEntryActions(id: string): void {
+    this.activeEntryId.set(this.activeEntryId() === id ? null : id);
+  }
+
+  editEntry(entry: LedgerEntry): void {
+    this.editingId.set(entry.id);
+    this.activeEntryId.set(null);
+    this.form.patchValue({
+      gave: entry.gave / 100,
+      received: entry.received / 100,
+      note: entry.note,
+      date: this.localDateTime(entry.date),
+      dueDate: entry.dueDate ? entry.dueDate.slice(0, 10) : '',
+      sendMessage: false,
+    });
+    this.showDueDate.set(Boolean(entry.dueDate));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  deleteEntry(entry: LedgerEntry): void {
+    if (!window.confirm(this.i18n.t('personDetail.deleteEntryConfirm'))) return;
+    this.entriesService.delete(entry.id).subscribe({
+      next: () => {
+        this.activeEntryId.set(null);
+        this.load();
+      },
+      error: (error: unknown) => this.formError.set(this.errorText(error, this.i18n.t('personDetail.entryDeleteFailed'))),
     });
   }
 
-  formatMoney(paisa: number): string {
+  sendReminder(): void {
+    const person = this.person();
+    if (!person?.phone || person.balance === 0) return;
+    const key = person.balance > 0 ? 'REMINDER' : 'REMINDER_OWE';
+    const message = renderTemplate(key, 'bn', {
+      name: person.name,
+      balance: Math.abs(person.balance),
+      date: person.dueDate ? this.i18n.formatDate(person.dueDate, 'short') : '',
+    }, this.auth.templates());
+    this.openMessage(this.channel(), person.phone, message);
+  }
+
+  private openMessage(channel: MessageChannel, phone: string, message: string): void {
+    const url = channel === 'sms'
+      ? buildSmsUrl(phone, message)
+      : buildWhatsAppUrl(phone, message);
+    window.location.assign(url);
+  }
+
+  private savedChannel(): MessageChannel {
+    try {
+      return localStorage.getItem('hisabi.messageChannel') === 'whatsapp' ? 'whatsapp' : 'sms';
+    } catch {
+      return 'sms';
+    }
+  }
+
+  private localDateTime(value: string): string {
+    const date = new Date(value);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+
+  private errorText(error: unknown, fallback: string): string {
+    if (typeof error === 'object' && error !== null && 'error' in error) {
+      const body = error.error;
+      if (typeof body === 'object' && body !== null && 'error' in body) {
+        const detail = body.error;
+        if (typeof detail === 'object' && detail !== null && 'message' in detail && typeof detail.message === 'string') {
+          return detail.message;
+        }
+      }
+    }
+    return fallback;
+  }
+
+  personSubtitle(): string {
+    const person = this.person();
+    if (!person) return '';
+    const type = this.i18n.t(person.type === 'CUSTOMER' ? 'people.customer' : 'people.supplier');
+    return [person.phone, type].filter(Boolean).join(' · ');
+  }
+
+  balanceDueText(person: LedgerPerson): string {
+    if (person.status === 'OVERDUE' && person.dueDate) {
+      const days = Math.max(1, Math.floor((Date.now() - new Date(person.dueDate).getTime()) / 86400000));
+      return `${this.i18n.formatDate(person.dueDate, 'short')} · ${this.i18n.t('dashboard.overdueDays', { days })}`;
+    }
+    if (person.dueDate) return `${this.i18n.t('dashboard.due')} ${this.i18n.formatDate(person.dueDate, 'short')}`;
+    if (person.lastEntryAt) return `${this.i18n.t('personDetail.lastActivity')} · ${this.relativeTime(person.lastEntryAt)}`;
+    return this.i18n.t('people.noDueDate');
+  }
+
+  private relativeTime(iso: string): string {
+    const minutes = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+    if (minutes < 1) return this.i18n.t('dashboard.justNow');
+    if (minutes < 60) return this.i18n.t('dashboard.minutesAgo', { minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return this.i18n.t('dashboard.hoursAgo', { hours });
+    return this.i18n.t('dashboard.daysAgo', { days: Math.floor(hours / 24) });
+  }
+
+  entryDate(value: string): string {
+    return this.i18n.formatDate(value, 'short');
+  }
+
+  entryTime(value: string): string {
+    return new Intl.DateTimeFormat(this.i18n.lang() === 'bn' ? 'bn-BD' : 'en-US', {
+      timeZone: 'Asia/Dhaka',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(value));
+  }
+
+  money(paisa: number): string {
     return this.i18n.formatTaka(paisa);
   }
 
-  formatShortDate(iso: string): string {
-    return this.i18n.formatDate(iso, 'short');
+  absolute(paisa: number): number {
+    return Math.abs(paisa);
   }
 
-  loanStatusLabel(status: Loan['status']): string {
-    return this.i18n.t(`loans.${status.toLowerCase()}`);
+  channelClass(channel: MessageChannel): string {
+    return this.channel() === channel
+      ? 'rounded-[12px] bg-[#12332C] px-3 py-3 text-xs font-bold text-white'
+      : 'rounded-[12px] px-3 py-3 text-xs font-semibold text-[#71817B]';
   }
 
-  initials(name: string): string {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return 'P';
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  totalGave(): number {
+    return this.entries().reduce((sum, e) => sum + e.gave, 0);
+  }
+
+  totalReceived(): number {
+    return this.entries().reduce((sum, e) => sum + e.received, 0);
+  }
+
+  async downloadPdf(): Promise<void> {
+    const p = this.person();
+    if (!p) return;
+    const rows = this.entries()
+      .map(
+        (e) =>
+          `<tr>
+            <td style="padding:10px 12px;border:1px solid #C8BEA8;text-align:left">${this.entryDate(e.date)}${e.note ? ' · ' + e.note : ''}</td>
+            <td style="padding:10px 12px;border:1px solid #C8BEA8;text-align:right;color:#8E3524">${e.gave > 0 ? this.money(e.gave) : '—'}</td>
+            <td style="padding:10px 12px;border:1px solid #C8BEA8;text-align:right;color:#1F5A41">${e.received > 0 ? this.money(e.received) : '—'}</td>
+            <td style="padding:10px 12px;border:1px solid #C8BEA8;text-align:right">${e.runningBalance < 0 ? '−' : ''}${this.money(this.absolute(e.runningBalance))}</td>
+          </tr>`,
+      )
+      .join('');
+
+    const generatedAt = this.i18n.formatDate(new Date(), 'long');
+    const balLabel =
+      p.balance === 0
+        ? this.i18n.t('personDetail.settled')
+        : p.balance > 0
+          ? this.i18n.t('personDetail.theyOweYou')
+          : this.i18n.t('personDetail.youOweThem');
+
+    const html = `<div style="width:700px;padding:24px;background:#ffffff;color:#1C2622;font-family:'DM Sans','Noto Sans Bengali',system-ui,sans-serif">
+      <div style="background:#0F2A24;color:#F6F2EA;padding:20px 24px;border-radius:10px;display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px">
+        <div>
+          <div style="font-family:Georgia,serif;font-size:24px;font-weight:700;color:#F6F2EA">Hisab</div>
+          <div style="font-size:12px;color:#D9CFB8;margin-top:4px">${p.name}${p.phone ? ' · ' + p.phone : ''}</div>
+        </div>
+        <div style="text-align:right;font-size:11px;color:#D9CFB8">${generatedAt}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px">
+        <div style="border:1.5px solid #B5AA92;background:#FBF8F2;border-radius:8px;padding:12px 14px">
+          <div style="font-size:11px;font-weight:600;color:#55605B;margin-bottom:4px">${this.i18n.t('personDetail.gave')}</div>
+          <div style="font-size:16px;font-weight:700;color:#8E3524">${this.money(this.totalGave())}</div>
+        </div>
+        <div style="border:1.5px solid #B5AA92;background:#FBF8F2;border-radius:8px;padding:12px 14px">
+          <div style="font-size:11px;font-weight:600;color:#55605B;margin-bottom:4px">${this.i18n.t('personDetail.received')}</div>
+          <div style="font-size:16px;font-weight:700;color:#1F5A41">${this.money(this.totalReceived())}</div>
+        </div>
+        <div style="border:1.5px solid #B5AA92;background:#FBF8F2;border-radius:8px;padding:12px 14px">
+          <div style="font-size:11px;font-weight:600;color:#55605B;margin-bottom:4px">${balLabel}</div>
+          <div style="font-size:16px;font-weight:700;color:${p.balance >= 0 ? '#1F5A41' : '#8E3524'}">${p.balance < 0 ? '−' : ''}${this.money(this.absolute(p.balance))}</div>
+        </div>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:12.5px;border:1.5px solid #9E947E">
+        <thead>
+          <tr style="background:#EAE3D2;font-weight:700;color:#1C2622;font-size:11px">
+            <th style="padding:10px 12px;border:1px solid #C8BEA8;text-align:left">${this.i18n.t('common.date')}</th>
+            <th style="padding:10px 12px;border:1px solid #C8BEA8;text-align:right">${this.i18n.t('personDetail.gave')}</th>
+            <th style="padding:10px 12px;border:1px solid #C8BEA8;text-align:right">${this.i18n.t('personDetail.received')}</th>
+            <th style="padding:10px 12px;border:1px solid #C8BEA8;text-align:right">${this.i18n.t('personDetail.balance')}</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+        <tfoot>
+          <tr style="font-weight:700;background:#EAE3D2;font-size:13px">
+            <td style="padding:10px 12px;border:1px solid #C8BEA8;border-top:2px solid #9E947E">${this.i18n.t('common.total')}</td>
+            <td style="padding:10px 12px;border:1px solid #C8BEA8;border-top:2px solid #9E947E;text-align:right;color:#8E3524">${this.money(this.totalGave())}</td>
+            <td style="padding:10px 12px;border:1px solid #C8BEA8;border-top:2px solid #9E947E;text-align:right;color:#1F5A41">${this.money(this.totalReceived())}</td>
+            <td style="padding:10px 12px;border:1px solid #C8BEA8;border-top:2px solid #9E947E;text-align:right">${p.balance < 0 ? '−' : ''}${this.money(this.absolute(p.balance))}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>`;
+
+    this.notify.showLoading('Generating PDF...');
+    try {
+      const mod = await import('html2pdf.js');
+      const html2pdf = mod.default;
+      const safeName = p.name.trim().replace(/[^a-zA-Z0-9\u0980-\u09FF]+/g, '-');
+      await html2pdf()
+        .set({
+          margin: 10,
+          filename: `${safeName}-hisab-statement.pdf`,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        })
+        .from(html)
+        .save();
+    } finally {
+      this.notify.hideLoading();
+    }
   }
 }

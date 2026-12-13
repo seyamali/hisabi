@@ -1,0 +1,182 @@
+    <div class="h-[100dvh] w-full overflow-x-hidden flex justify-center bg-[#F6F3EB] sm:bg-[#191B18] sm:items-center sm:px-4 sm:py-6">
+      <div class="w-full sm:max-w-[390px] h-full sm:h-[844px] sm:max-h-[92dvh] min-h-0 flex flex-col bg-[#F6F3EB] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl text-[#15332D]">
+        <main class="app-screen-scroll flex-1 min-h-0 overflow-y-auto px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-3 space-y-3">
+          <header class="flex items-center justify-between">
+            <div>
+              <p class="text-xs text-[#73827C]">{{ greeting() }}</p>
+              <h1 class="mt-0.5 text-[23px] font-bold tracking-tight">{{ storeTitle() }}</h1>
+            </div>
+            <button type="button" (click)="openReminders()" aria-label="View reminders"
+              class="h-12 w-12 rounded-[18px] border-2 border-[#E3DED2] bg-white grid place-items-center text-[#15332D]">
+              <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M10 21h4"/>
+              </svg>
+            </button>
+          </header>
+
+          <section class="rounded-[25px] bg-[#12332C] px-4 py-4 text-[#F7F4EC]">
+            <p class="text-xs font-medium text-[#D8E0DB]">{{ 'dashboard.netPosition' | t }}</p>
+            <p class="mt-1 text-[31px] font-extrabold leading-tight tracking-tight"
+              [class]="totals().net > 0 ? 'text-[#75CDAA]' : totals().net < 0 ? 'text-[#F07861]' : 'text-[#F7F4EC]'">
+              {{ money(totals().net) }}
+            </p>
+
+            <div class="mt-3 flex h-2.5 overflow-hidden rounded-full bg-white/15" aria-label="Receive and give ratio">
+              <div class="h-full bg-[#75CDAA] transition-all" [style.width.%]="receivePercent()"></div>
+              <div class="h-full flex-1 bg-[#F07861]"></div>
+            </div>
+
+            <div class="mt-3 flex items-end justify-between gap-3">
+              <div>
+                <p class="text-xs text-[#D8E0DB]">{{ 'dashboard.toReceive' | t }}</p>
+                <p class="mt-1 text-lg font-bold text-[#75CDAA]">{{ money(totals().toReceive) }}</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-[#D8E0DB]">{{ 'dashboard.toGive' | t }}</p>
+                <p class="mt-1 text-lg font-bold text-[#F07861]">{{ money(totals().toGive) }}</p>
+              </div>
+            </div>
+          </section>
+
+          @if (overduePeople().length > 0 || dueThisWeek().length > 0) {
+            <section class="flex items-center justify-between gap-2 rounded-[20px] bg-[#FCE9DF] px-3 py-3">
+              <div class="min-w-0">
+                @if (overduePeople().length > 0) {
+                  <p class="font-bold text-[#9F3519]">
+                    {{ number(overduePeople().length) }} {{ 'dashboard.overdueShort' | t }} ·
+                    {{ money(overdueAmount()) }}
+                  </p>
+                }
+                @if (dueThisWeek().length > 0) {
+                  <p class="mt-0.5 text-sm text-[#687972]">
+                    {{ number(dueThisWeek().length) }} {{ 'dashboard.dueThisWeek' | t }}
+                  </p>
+                }
+              </div>
+              <a routerLink="/bulk-reminders"
+                class="shrink-0 rounded-[15px] bg-[#A83212] px-3 py-3 text-xs font-bold text-white">
+                {{ 'dashboard.remindAll' | t }}
+              </a>
+            </section>
+          }
+
+          <label class="flex h-[48px] items-center gap-2.5 rounded-[16px] border-2 border-[#E3DED2] bg-white px-3">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#71817B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>
+            </svg>
+            <input type="search" [value]="search()" (input)="onSearch($any($event.target).value)"
+              [placeholder]="'dashboard.searchPeople' | t"
+              class="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[#77847F]" />
+          </label>
+
+          <div class="flex gap-2.5 overflow-x-auto pb-0.5">
+            <button type="button" (click)="setFilter('all')" [class]="filterClass(filter() === 'all')">
+              {{ 'dashboard.all' | t }} {{ number(response()?.items?.length ?? 0) }}
+            </button>
+            <button type="button" (click)="setFilter('overdue')" [class]="filterClass(filter() === 'overdue')">
+              {{ 'dashboard.overdueShort' | t }} {{ number(overduePeople().length) }}
+            </button>
+            <button type="button" (click)="setFilter('upcoming')" [class]="filterClass(filter() === 'upcoming')">
+              {{ 'dashboard.thisWeek' | t }} {{ number(dueThisWeek().length) }}
+            </button>
+            <button type="button" (click)="setFilter('settled')" [class]="filterClass(filter() === 'settled')">
+              {{ 'dashboard.settled' | t }}
+            </button>
+          </div>
+
+          @if (errorMessage()) {
+            <div role="alert" class="rounded-2xl bg-[#FCE9DF] px-4 py-3 text-sm text-[#9F3519]">
+              {{ errorMessage() }}
+              <button type="button" (click)="load()" class="ml-2 font-bold underline">{{ 'common.retry' | t }}</button>
+            </div>
+          } @else if (loading()) {
+            <div class="space-y-2.5">
+              @for (item of [1, 2, 3]; track item) {
+                <div class="h-[88px] animate-pulse rounded-[22px] bg-white/70"></div>
+              }
+            </div>
+          } @else if (visiblePeople().length === 0) {
+            <div class="rounded-[22px] bg-white px-5 py-8 text-center">
+              <p class="font-semibold">{{ filter() === 'all' ? ('dashboard.noPeople' | t) : ('dashboard.noMatches' | t) }}</p>
+              @if (filter() === 'all') {
+                <p class="mt-1 text-sm text-[#73827C]">{{ 'dashboard.noPeopleHint' | t }}</p>
+              }
+            </div>
+          } @else {
+            <div class="space-y-2.5">
+              @for (person of visiblePeople(); track person.id) {
+                <a [routerLink]="['/people', person.id]"
+                  class="flex min-h-[72px] items-center justify-between gap-2 rounded-[19px] bg-white px-3 py-2">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <div class="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-[16px] text-lg font-bold"
+                      [class]="avatarClass(person)">
+                      {{ initials(person.name) }}
+                    </div>
+                    <div class="min-w-0">
+                      <p class="truncate text-[15px] font-bold">{{ person.name }}</p>
+                      <p class="truncate text-xs" [class]="person.status === 'OVERDUE' ? 'text-[#B44326]' : 'text-[#71817B]'">
+                        {{ personSubtitle(person) }}
+                      </p>
+                    </div>
+                  </div>
+                  <p class="shrink-0 text-[16px] font-extrabold"
+                    [class]="person.balance > 0 ? 'text-[#17644F]' : person.balance < 0 ? 'text-[#A83212]' : 'text-[#71817B]'">
+                    {{ money(absolute(person.balance)) }}
+                  </p>
+                </a>
+              }
+            </div>
+          }
+        </main>
+        <app-bottom-nav active="home" (addPerson)="openAdd()" />
+      </div>
+    </div>
+
+    @if (addOpen()) {
+      <div class="fixed inset-0 z-40 flex items-end justify-center bg-black/50 px-3 sm:items-center" (click)="addOpen.set(false)">
+        <form
+          [formGroup]="form"
+          (ngSubmit)="savePerson()"
+          (click)="$event.stopPropagation()"
+          class="w-full max-w-[340px] space-y-4 rounded-t-[28px] bg-[#F6F3EB] p-5 pb-[calc(env(safe-area-inset-bottom)+20px)] text-[#0F2A24] sm:rounded-[28px]"
+        >
+          <div class="flex items-center justify-between">
+            <h2 class="font-serif-display text-xl font-medium text-[#0F2A24]">{{ 'people.addPerson' | t }}</h2>
+            <button
+              type="button"
+              (click)="addOpen.set(false)"
+              aria-label="Close"
+              class="h-10 w-10 rounded-full border border-[#D5CCB8] bg-[#FAF7F1] text-[#0F2A24] flex items-center justify-center cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#5A6B65] mb-1">{{ 'people.nameLabel' | t }}</label>
+            <input
+              formControlName="name"
+              [placeholder]="'people.nameLabel' | t"
+              class="h-[52px] w-full rounded-[14px] border border-[#D5CCB8] bg-white px-4 text-[16px] text-[#0F2A24] placeholder:text-[#5A6B65]/60 focus:outline-none focus:border-[#B8924A]"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#5A6B65] mb-1">{{ 'people.phoneLabel' | t }}</label>
+            <input
+              type="tel"
+              formControlName="phone"
+              [placeholder]="'people.phoneLabel' | t"
+              class="h-[52px] w-full rounded-[14px] border border-[#D5CCB8] bg-white px-4 text-[16px] text-[#0F2A24] placeholder:text-[#5A6B65]/60 focus:outline-none focus:border-[#B8924A]"
+            />
+          </div>
+          <button
+            type="submit"
+            [disabled]="form.invalid || saving()"
+            class="h-14 w-full rounded-[16px] bg-[#B8924A] hover:bg-[#A47F3B] text-[#0F2A24] font-semibold text-[16px] disabled:opacity-55 cursor-pointer"
+          >
+            {{ saving() ? ('common.saving' | t) : ('common.save' | t) }}
+          </button>
+        </form>
+      </div>
+    }
+  

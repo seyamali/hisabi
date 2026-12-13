@@ -1,7 +1,3 @@
-export type LoanType = 'GIVEN' | 'TAKEN';
-export type LoanStatus = 'ACTIVE' | 'PARTIAL' | 'PAID' | 'CANCELLED';
-export type PaymentMethod = 'CASH' | 'BANK' | 'BKASH' | 'NAGAD' | 'OTHER';
-
 export interface User {
   id: string;
   name: string;
@@ -25,82 +21,49 @@ export interface ApiErrorResponse {
   };
 }
 
-export interface DashboardSummary {
-  totalLent: number;
-  totalBorrowed: number;
-  totalCollected: number;
-  totalRepaid: number;
-  receivable: number;
-  payable: number;
-  netPosition: number;
-  overdueCount: number;
-  overdueAmount: number;
-}
+export type PersonType = 'CUSTOMER' | 'SUPPLIER';
+export type LedgerStatus = 'SETTLED' | 'OVERDUE' | 'ACTIVE';
 
-export interface UpcomingItem {
-  loanId: string;
-  person: {
-    id: string;
-    name: string;
-    phone: string;
-  };
-  type: LoanType;
-  outstanding: number;
-  dueDate: string;
-  isOverdue: boolean;
-}
-
-export interface Person {
+export interface LedgerPerson {
   id: string;
   name: string;
   phone: string;
-  email?: string;
+  type: PersonType;
   notes?: string;
+  balance: number;
+  dueDate?: string;
   archived: boolean;
-  totalReceivable?: number;
-  totalPayable?: number;
+  status: LedgerStatus;
+  lastEntryAt?: string;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface LoanAttachment {
-  url: string;
-  publicId: string;
-  uploadedAt: string;
-}
-
-export interface Loan {
+export interface LedgerEntry {
   id: string;
   personId: string;
-  person: {
-    id: string;
-    name: string;
-    phone: string;
-  };
-  type: LoanType;
-  amount: number;
-  repaidAmount: number;
-  outstanding: number;
-  loanDate: string;
+  gave: number;
+  received: number;
+  note: string;
+  date: string;
   dueDate?: string;
-  description?: string;
-  status: LoanStatus;
-  isOverdue: boolean;
-  attachments: LoanAttachment[];
+  runningBalance: number;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface Repayment {
-  id: string;
-  loanId: string;
-  amount: number;
-  paymentDate: string;
-  paymentMethod: PaymentMethod;
-  note?: string;
-  attachments: { url: string; publicId: string }[];
-  voided: boolean;
-  voidedAt?: string;
-  voidReason?: string;
-  createdAt: string;
+export interface PeopleListResponse {
+  totals: { toReceive: number; toGive: number; net: number };
+  counts: { customers: number; suppliers: number };
+  items: LedgerPerson[];
+}
+
+export interface LedgerDashboardSummary {
+  toReceive: number;
+  toGive: number;
+  net: number;
+  overdueCount: number;
+  overdueAmount: number;
+  upcomingCount: number;
+  upcomingAmount: number;
 }

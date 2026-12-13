@@ -101,11 +101,13 @@ describe('Auth API', () => {
     const loginRes = await request(app).post('/api/v1/auth/login').send({
       email: 'seyam@example.com',
       password: 'Password123!',
+      rememberMe: true,
     });
     expect(loginRes.status).toBe(200);
     expect(loginRes.body.accessToken).toBeTypeOf('string');
     expect(loginRes.body.user.emailVerified).toBe(true);
     expect(loginRes.headers['set-cookie']).toBeDefined();
+    expect((loginRes.headers['set-cookie'] as string[]).join(';')).toContain('Max-Age=');
 
     // GET /auth/me works with accessToken
     const meRes = await request(app)
@@ -184,6 +186,7 @@ describe('Auth API', () => {
       password: 'Password123!',
     });
     const cookie1 = loginRes.headers['set-cookie'] as string[];
+    expect(cookie1.join(';')).not.toContain('Max-Age=');
 
     // First refresh rotates token -> cookie2
     const refresh1 = await request(app).post('/api/v1/auth/refresh').set('Cookie', cookie1);
@@ -191,6 +194,7 @@ describe('Auth API', () => {
     expect(refresh1.body.accessToken).toBeTypeOf('string');
     const cookie2 = refresh1.headers['set-cookie'] as string[];
     expect(cookie2).toBeDefined();
+    expect(cookie2.join(';')).not.toContain('Max-Age=');
 
     // Reusing cookie1 triggers reuse detection and revokes the family
     const reuseRes = await request(app).post('/api/v1/auth/refresh').set('Cookie', cookie1);

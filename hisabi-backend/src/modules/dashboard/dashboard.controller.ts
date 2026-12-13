@@ -42,3 +42,26 @@ export async function upcoming(
     next(err);
   }
 }
+
+export async function overdue(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.userId) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+    const people = await dashboardService.getDashboardOverdue(req.userId);
+    res.status(200).json({
+      items: people.map((person) => ({
+        id: String(person._id),
+        name: person.name,
+        phone: person.phone ?? '',
+        type: person.type,
+        balance: person.balance,
+        dueDate: person.dueDate?.toISOString(),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+}

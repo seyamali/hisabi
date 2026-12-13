@@ -8,6 +8,7 @@ export const dashboardRouter = Router();
 dashboardRouter.use(requireAuth);
 
 dashboardRouter.get('/summary', dashboardController.summary);
+dashboardRouter.get('/overdue', dashboardController.overdue);
 dashboardRouter.get(
   '/upcoming',
   validate({ query: dashboardController.upcomingQuerySchema }),

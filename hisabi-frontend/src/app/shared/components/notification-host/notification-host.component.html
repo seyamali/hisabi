@@ -1,0 +1,71 @@
+<!-- Toast Stack -->
+<div
+  aria-live="polite"
+  class="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-50 flex flex-col items-center gap-2 px-4"
+>
+  @for (toast of notify.toasts(); track toast.id) {
+    <div
+      class="pointer-events-auto animate-fade-rise w-full max-w-[360px] rounded-[14px] border px-4 py-3 text-xs font-medium flex items-center justify-between gap-3 shadow-sm"
+      [class]="toastClass(toast.kind)"
+      role="status"
+    >
+      <span class="leading-snug">{{ toast.message }}</span>
+      <button
+        type="button"
+        (click)="notify.dismissToast(toast.id)"
+        aria-label="Dismiss"
+        class="shrink-0 opacity-70 hover:opacity-100 cursor-pointer"
+      >
+        ✕
+      </button>
+    </div>
+  }
+</div>
+
+<!-- Confirmation Dialog -->
+@if (notify.activeConfirm(); as dlg) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-5"
+    (click)="notify.resolveConfirm(false)"
+  >
+    <div
+      class="animate-fade-rise w-full max-w-[340px] rounded-[24px] border border-[#D5CCB8] bg-[#F6F2EA] p-6 space-y-4 text-[#0F2A24]"
+      (click)="$event.stopPropagation()"
+      role="dialog"
+      aria-modal="true"
+    >
+      <h2 class="font-serif-display text-lg font-medium text-[#0F2A24]">{{ dlg.title }}</h2>
+      <p class="text-xs text-[#55605B] leading-relaxed">{{ dlg.message }}</p>
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <button
+          type="button"
+          (click)="notify.resolveConfirm(false)"
+          class="h-11 rounded-[14px] border border-[#D5CCB8] bg-[#FAF7F1] text-xs font-semibold text-[#0F2A24] cursor-pointer"
+        >
+          {{ dlg.cancelText || 'Cancel' }}
+        </button>
+        <button
+          type="button"
+          (click)="notify.resolveConfirm(true)"
+          class="h-11 rounded-[14px] text-xs font-semibold cursor-pointer"
+          [class]="dlg.destructive ? 'bg-[#8E3524] text-white' : 'bg-[#B8924A] text-[#0F2A24]'"
+        >
+          {{ dlg.confirmText || 'Confirm' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Global Loading Overlay -->
+@if (notify.loadingMessage(); as msg) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-4">
+    <div class="rounded-full border border-[#D5CCB8] bg-[#FBF8F2] px-5 py-3 flex items-center gap-3 text-xs font-semibold text-[#0F2A24]">
+      <svg class="h-4 w-4 animate-spin text-[#B8924A]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/>
+        <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"/>
+      </svg>
+      <span>{{ msg }}</span>
+    </div>
+  </div>
+}

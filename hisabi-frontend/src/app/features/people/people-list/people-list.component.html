@@ -1,0 +1,23 @@
+    <div class="min-h-[100dvh] flex justify-center bg-[#191B18] sm:p-6">
+      <div class="w-full sm:max-w-[400px] min-h-[100dvh] bg-[#F6F2EA] sm:rounded-[36px] px-6 pt-5 pb-8 space-y-4">
+        <header class="flex items-center justify-between">
+          <a routerLink="/settings" class="h-10 w-10 rounded-full border grid place-items-center">‹</a>
+          <h1 class="text-lg font-semibold">Archived people</h1>
+          <span class="h-10 w-10"></span>
+        </header>
+        @if (people().length === 0) {
+          <p class="rounded-xl border p-6 text-center text-xs text-[#5A6B65]">No archived people</p>
+        } @else {
+          @for (person of people(); track person.id) {
+            <div class="flex items-center justify-between rounded-xl border p-3">
+              <div>
+                <p class="font-medium">{{ person.name }}</p>
+                <p class="text-xs text-[#5A6B65]">{{ person.phone || 'No phone' }}</p>
+              </div>
+              <button type="button" (click)="restore(person.id)" class="h-9 px-3 rounded-full border text-xs font-semibold">Restore</button>
+            </div>
+          }
+        }
+      </div>
+    </div>
+  

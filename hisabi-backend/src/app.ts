@@ -6,10 +6,9 @@ import { env } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
-import { loansRouter } from './modules/loans/loans.routes.js';
 import { peopleRouter } from './modules/people/people.routes.js';
-import { repaymentsRouter } from './modules/repayments/repayments.routes.js';
 import { reportsRouter } from './modules/reports/reports.routes.js';
+import { entriesRouter, personEntriesRouter } from './modules/entries/entries.routes.js';
 import { AppError } from './utils/AppError.js';
 
 export const app = express();
@@ -30,8 +29,8 @@ app.get('/health', (_req, res) => {
 
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/people', peopleRouter);
-app.use('/api/v1/loans', loansRouter);
-app.use('/api/v1/repayments', repaymentsRouter);
+app.use('/api/v1/people', personEntriesRouter);
+app.use('/api/v1/entries', entriesRouter);
 app.use('/api/v1/dashboard', dashboardRouter);
 app.use('/api/v1/reports', reportsRouter);
 

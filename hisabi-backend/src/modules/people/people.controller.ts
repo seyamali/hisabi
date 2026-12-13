@@ -15,9 +15,22 @@ export async function list(
 ): Promise<void> {
   try {
     const search = typeof req.query['search'] === 'string' ? req.query['search'] : undefined;
+    const type = req.query['type'] === 'CUSTOMER' || req.query['type'] === 'SUPPLIER'
+      ? req.query['type']
+      : undefined;
+    const status = req.query['status'] === 'overdue'
+      || req.query['status'] === 'upcoming'
+      || req.query['status'] === 'settled'
+      ? req.query['status']
+      : 'all';
     const archived = req.query['archived'] === 'true';
-    const items = await peopleService.listPeople(getUserId(req), { search, archived });
-    res.status(200).json({ items });
+    const data = await peopleService.listPeople(getUserId(req), {
+      ...(search ? { search } : {}),
+      ...(type ? { type } : {}),
+      status,
+      archived,
+    });
+    res.status(200).json(data);
   } catch (err) {
     next(err);
   }

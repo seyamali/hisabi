@@ -1,0 +1,258 @@
+    <div class="h-[100dvh] w-full overflow-x-hidden flex justify-center bg-[#F6F3EB] sm:bg-[#191B18] sm:items-center sm:px-4 sm:py-6">
+      <div class="w-full sm:max-w-[390px] h-full sm:h-[844px] sm:max-h-[92dvh] min-h-0 flex flex-col bg-[#F6F3EB] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl text-[#15332D]">
+        <header class="shrink-0 flex items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+14px)] pb-3 bg-[#F6F3EB] border-b border-[#E3DAC6]/70">
+          <a routerLink="/" [attr.aria-label]="'common.back' | t"
+            class="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] border border-[#E3DED2] bg-white">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6"/>
+            </svg>
+          </a>
+          <div class="min-w-0 flex-1">
+            <h1 class="truncate text-[20px] font-extrabold leading-tight">{{ person()?.name }}</h1>
+            <p class="truncate text-xs text-[#71817B]">{{ personSubtitle() }}</p>
+          </div>
+          <button type="button" (click)="openPersonEditor()" [attr.aria-label]="'common.edit' | t"
+            class="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] border border-[#E3DED2] bg-white cursor-pointer">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>
+            </svg>
+          </button>
+        </header>
+        <main class="flex-1 min-h-0 overflow-y-auto px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+24px)] space-y-4">
+
+          @if (person(); as p) {
+            <!-- Balance Hero Card -->
+            <section class="ledger-pattern flex items-center justify-between gap-3 rounded-[20px] px-5 py-4 text-[#F6F2EA]">
+              <div class="min-w-0">
+                <p class="text-xs text-[#D9CFB8]">
+                  {{ (p.balance === 0 ? 'personDetail.settled' : p.balance > 0 ? 'personDetail.theyOweYou' : 'personDetail.youOweThem') | t }}
+                </p>
+                <p class="font-serif-display mt-0.5 text-[32px] font-medium tracking-[-0.02em] leading-tight"
+                  [class]="p.balance > 0 ? 'text-[#6FBF98]' : p.balance < 0 ? 'text-[#E8917F]' : 'text-[#F6F2EA]'">
+                  {{ money(absolute(p.balance)) }}
+                </p>
+                <p class="mt-0.5 text-xs" [class]="p.status === 'OVERDUE' ? 'text-[#E9CD8E]' : 'text-[#D9CFB8]'">
+                  {{ balanceDueText(p) }}
+                </p>
+              </div>
+              @if (p.balance > 0 && p.phone) {
+                <button type="button" (click)="sendReminder()"
+                  class="shrink-0 min-h-[40px] rounded-[14px] bg-[#B8924A] hover:bg-[#A47F3B] px-4 text-xs font-semibold text-[#0F2A24] cursor-pointer transition-colors">
+                  {{ 'dashboard.remind' | t }}
+                </button>
+              }
+            </section>
+
+            <!-- Quick Entry Form -->
+            <form [formGroup]="form" (ngSubmit)="saveEntry()" class="space-y-3 rounded-[18px] border border-[#E3DAC6] bg-[#FAF7F1] p-4">
+              <div class="grid grid-cols-2 gap-2.5">
+                <label class="min-w-0">
+                  <span class="mb-1 block text-xs font-semibold text-[#8E3524]">{{ 'personDetail.gave' | t }}</span>
+                  <span class="flex h-[50px] items-center rounded-[14px] border border-[#D5CCB8] bg-white px-3 focus-within:border-[#B8924A] transition-colors">
+                    <span class="text-base font-semibold text-[#55605B]">৳</span>
+                    <input type="number" min="0.01" step="0.01" inputmode="decimal" formControlName="gave"
+                      (input)="clearReceived()" [attr.aria-label]="'personDetail.gaveAmount' | t"
+                      class="min-w-0 w-full bg-transparent pl-1.5 text-[18px] font-semibold text-[#0F2A24] outline-none disabled:text-[#6B746F]"
+                      [placeholder]="money(0)" [disabled]="form.controls.received.value > 0" />
+                  </span>
+                </label>
+                <label class="min-w-0">
+                  <span class="mb-1 block text-xs font-semibold text-[#1F5A41]">{{ 'personDetail.received' | t }}</span>
+                  <span class="flex h-[50px] items-center rounded-[14px] border border-[#D5CCB8] bg-white px-3 focus-within:border-[#B8924A] transition-colors">
+                    <span class="text-base font-semibold text-[#55605B]">৳</span>
+                    <input type="number" min="0.01" step="0.01" inputmode="decimal" formControlName="received"
+                      (input)="clearGave()" [attr.aria-label]="'personDetail.receivedAmount' | t"
+                      class="min-w-0 w-full bg-transparent pl-1.5 text-[18px] font-semibold text-[#0F2A24] outline-none disabled:text-[#6B746F]"
+                      [placeholder]="money(0)" [disabled]="form.controls.gave.value > 0" />
+                  </span>
+                </label>
+              </div>
+
+              <input type="text" formControlName="note"
+                [placeholder]="'personDetail.notePlaceholder' | t"
+                class="h-[46px] w-full rounded-[14px] border border-[#D5CCB8] bg-white px-3.5 text-[15px] text-[#0F2A24] placeholder:text-[#6B746F]/60 outline-none focus:border-[#B8924A]" />
+
+              <div class="grid grid-cols-[1.35fr_0.85fr] gap-2">
+                <label class="flex h-[46px] items-center rounded-[14px] border border-[#D5CCB8] bg-white px-3">
+                  <input type="datetime-local" formControlName="date"
+                    class="min-w-0 w-full bg-transparent text-xs text-[#0F2A24] outline-none"
+                    [attr.aria-label]="'personDetail.entryDateTime' | t" />
+                </label>
+                @if (showDueDate()) {
+                  <input type="date" formControlName="dueDate" [attr.aria-label]="'personDetail.dueDate' | t"
+                    class="h-[46px] min-w-0 rounded-[14px] border border-[#D5CCB8] bg-white px-2.5 text-xs text-[#0F2A24] outline-none" />
+                } @else {
+                  <button type="button" (click)="showDueDate.set(true)"
+                    class="h-[46px] rounded-[14px] border border-dashed border-[#D5CCB8] bg-white/70 px-3 text-left text-xs font-medium text-[#55605B] cursor-pointer">
+                    + {{ 'personDetail.dueDate' | t }}
+                  </button>
+                }
+              </div>
+
+              @if (p.phone) {
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <button type="button" role="switch" [attr.aria-checked]="form.controls.sendMessage.value"
+                    (click)="toggleSendMessage()"
+                    class="inline-flex min-h-[40px] items-center gap-2 text-xs font-medium text-[#0F2A24] cursor-pointer">
+                    <span class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors"
+                      [class]="form.controls.sendMessage.value ? 'bg-[#1F5A41]' : 'bg-[#C7BFB0]'">
+                      <span class="h-5 w-5 rounded-full bg-white transition-transform"
+                        [class]="form.controls.sendMessage.value ? 'translate-x-5' : 'translate-x-0'"></span>
+                    </span>
+                    <span class="text-left leading-tight">{{ 'personDetail.sendMessageAfterSave' | t }}</span>
+                  </button>
+                  <div class="flex shrink-0 rounded-full bg-[#E7DFCB] p-0.5">
+                    <button type="button" (click)="setChannel('sms')" [class]="channelClass('sms')">SMS</button>
+                    <button type="button" (click)="setChannel('whatsapp')" [class]="channelClass('whatsapp')">WhatsApp</button>
+                  </div>
+                </div>
+              }
+
+              @if (formError()) {
+                <p role="alert" class="text-xs text-[#8E3524]">{{ formError() }}</p>
+              }
+              <button type="submit"
+                [disabled]="saving() || (!form.controls.gave.value && !form.controls.received.value)"
+                class="h-[52px] w-full rounded-[16px] bg-[#B8924A] hover:bg-[#A47F3B] text-[15px] font-semibold text-[#0F2A24] disabled:opacity-50 cursor-pointer transition-colors">
+                {{ saving() ? ('common.saving' | t) : (editingId() ? ('personDetail.updateEntry' | t) : ('personDetail.saveEntry' | t)) }}
+              </button>
+            </form>
+          }
+
+          <section class="space-y-2.5 pt-1">
+            <div class="flex items-center justify-between">
+              <h2 class="font-serif-display text-[17px] font-medium text-[#0F2A24]">{{ 'personDetail.history' | t }}</h2>
+              @if (entries().length > 0) {
+                <button
+                  type="button"
+                  (click)="downloadPdf()"
+                  class="min-h-[34px] px-3 rounded-full border border-[#D5CCB8] bg-[#FAF7F1] text-xs font-semibold text-[#0F2A24] inline-flex items-center gap-1.5 hover:border-[#B8924A] cursor-pointer"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                  </svg>
+                  <span>PDF</span>
+                </button>
+              }
+            </div>
+            @if (loading()) {
+              <div class="h-24 animate-pulse rounded-[18px] bg-[#E7DFCB]/60"></div>
+            } @else if (entries().length === 0) {
+              <p class="rounded-[18px] border border-[#E3DAC6] bg-[#FAF7F1] px-4 py-6 text-center text-xs text-[#55605B]">{{ 'personDetail.noEntries' | t }}</p>
+            } @else {
+              <div class="rounded-[18px] border border-[#E3DAC6] bg-[#FAF7F1] overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-[#E3DAC6] bg-[#F1ECE0] text-[11px] font-semibold text-[#55605B]">
+                      <th class="py-2.5 pl-3.5 pr-2">{{ 'common.date' | t }}</th>
+                      <th class="py-2.5 px-2 text-right text-[#8E3524]">{{ 'personDetail.gave' | t }}</th>
+                      <th class="py-2.5 px-2 text-right text-[#1F5A41]">{{ 'personDetail.received' | t }}</th>
+                      <th class="py-2.5 pl-2 pr-3.5 text-right">{{ 'personDetail.balance' | t }}</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#E3DAC6]">
+                    @for (entry of entries(); track entry.id) {
+                      <tr (click)="toggleEntryActions(entry.id)" class="cursor-pointer hover:bg-black/[0.02] transition-colors">
+                        <td class="py-2.5 pl-3.5 pr-2 align-top">
+                          <p class="text-xs font-medium text-[#0F2A24]">{{ entryDate(entry.date) }}</p>
+                          @if (entry.note) {
+                            <p class="text-[11px] text-[#55605B] truncate max-w-[110px]">{{ entry.note }}</p>
+                          }
+                        </td>
+                        <td class="py-2.5 px-2 text-right align-top text-xs font-semibold text-[#8E3524]">
+                          {{ entry.gave > 0 ? money(entry.gave) : '—' }}
+                        </td>
+                        <td class="py-2.5 px-2 text-right align-top text-xs font-semibold text-[#1F5A41]">
+                          {{ entry.received > 0 ? money(entry.received) : '—' }}
+                        </td>
+                        <td class="py-2.5 pl-2 pr-3.5 text-right align-top text-xs font-semibold"
+                          [class]="entry.runningBalance > 0 ? 'text-[#1F5A41]' : entry.runningBalance < 0 ? 'text-[#8E3524]' : 'text-[#55605B]'">
+                          {{ entry.runningBalance < 0 ? '−' : '' }}{{ money(absolute(entry.runningBalance)) }}
+                        </td>
+                      </tr>
+                      @if (activeEntryId() === entry.id) {
+                        <tr class="bg-[#F1ECE0]/60">
+                          <td colspan="4" class="px-3.5 py-2">
+                            <div class="flex items-center justify-between text-[11px] text-[#55605B]">
+                              <span>{{ entryTime(entry.date) }}</span>
+                              <div class="flex gap-3">
+                                <button type="button" (click)="editEntry(entry); $event.stopPropagation()" class="font-semibold text-[#1F5A41] cursor-pointer">{{ 'common.edit' | t }}</button>
+                                <button type="button" (click)="deleteEntry(entry); $event.stopPropagation()" class="font-semibold text-[#8E3524] cursor-pointer">{{ 'common.delete' | t }}</button>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      }
+                    }
+                  </tbody>
+                  <tfoot>
+                    <tr class="border-t-2 border-[#D5CCB8] bg-[#F1ECE0] text-xs font-bold text-[#0F2A24]">
+                      <td class="py-2.5 pl-3.5 pr-2">{{ 'common.total' | t }}</td>
+                      <td class="py-2.5 px-2 text-right text-[#8E3524]">{{ money(totalGave()) }}</td>
+                      <td class="py-2.5 px-2 text-right text-[#1F5A41]">{{ money(totalReceived()) }}</td>
+                      <td class="py-2.5 pl-2 pr-3.5 text-right"
+                        [class]="(person()?.balance ?? 0) > 0 ? 'text-[#1F5A41]' : (person()?.balance ?? 0) < 0 ? 'text-[#8E3524]' : 'text-[#55605B]'">
+                        {{ (person()?.balance ?? 0) < 0 ? '−' : '' }}{{ money(absolute(person()?.balance ?? 0)) }}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            }
+          </section>
+        </main>
+      </div>
+    </div>
+
+    @if (personEditorOpen() && person(); as p) {
+      <div class="fixed inset-0 z-40 flex items-end justify-center bg-black/50 px-3 sm:items-center" (click)="personEditorOpen.set(false)">
+        <form
+          [formGroup]="personForm"
+          (ngSubmit)="savePerson()"
+          (click)="$event.stopPropagation()"
+          class="w-full max-w-[340px] space-y-4 rounded-t-[28px] bg-[#F6F3EB] p-5 pb-[calc(env(safe-area-inset-bottom)+20px)] text-[#0F2A24] sm:rounded-[28px]"
+        >
+          <div class="flex items-center justify-between">
+            <h2 class="font-serif-display text-xl font-medium text-[#0F2A24]">{{ 'people.editPerson' | t }}</h2>
+            <button
+              type="button"
+              (click)="personEditorOpen.set(false)"
+              [attr.aria-label]="'common.close' | t"
+              class="h-10 w-10 rounded-full border border-[#D5CCB8] bg-[#FAF7F1] text-[#0F2A24] flex items-center justify-center cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#5A6B65] mb-1">{{ 'people.nameLabel' | t }}</label>
+            <input
+              formControlName="name"
+              [placeholder]="'people.nameLabel' | t"
+              class="h-[52px] w-full rounded-[14px] border border-[#D5CCB8] bg-white px-4 text-[16px] text-[#0F2A24] placeholder:text-[#5A6B65]/60 focus:outline-none focus:border-[#B8924A]"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#5A6B65] mb-1">{{ 'people.phoneLabel' | t }}</label>
+            <input
+              type="tel"
+              formControlName="phone"
+              [placeholder]="'people.phoneLabel' | t"
+              class="h-[52px] w-full rounded-[14px] border border-[#D5CCB8] bg-white px-4 text-[16px] text-[#0F2A24] placeholder:text-[#5A6B65]/60 focus:outline-none focus:border-[#B8924A]"
+            />
+          </div>
+          @if (personError()) {
+            <p role="alert" class="text-xs text-[#8E3524]">{{ personError() }}</p>
+          }
+          <button
+            type="submit"
+            [disabled]="personForm.invalid || savingPerson()"
+            class="h-14 w-full rounded-[16px] bg-[#B8924A] hover:bg-[#A47F3B] text-[#0F2A24] font-semibold text-[16px] disabled:opacity-55 cursor-pointer"
+          >
+            {{ savingPerson() ? ('common.saving' | t) : ('common.save' | t) }}
+          </button>
+        </form>
+      </div>
+    }
+  

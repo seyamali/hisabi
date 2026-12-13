@@ -7,6 +7,7 @@ export interface IRefreshToken extends Document {
   expiresAt: Date;
   revokedAt?: Date;
   userAgent?: string;
+  rememberMe: boolean;
   createdAt: Date;
 }
 
@@ -17,6 +18,7 @@ const refreshTokenSchema = new Schema<IRefreshToken>({
   expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
   revokedAt: { type: Date },
   userAgent: { type: String },
+  rememberMe: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now },
 });
 

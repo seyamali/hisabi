@@ -7,7 +7,9 @@
     "dev": "nodemon --watch src --watch .env -e ts,env --exec tsx src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "migrate:ledger": "tsx src/scripts/migrateLedger.ts",
+    "migrate:ledger:dry": "tsx src/scripts/migrateLedger.ts --dry-run"
   },
   "keywords": [],
   "author": "",

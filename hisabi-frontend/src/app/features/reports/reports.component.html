@@ -1,0 +1,50 @@
+    <div class="h-[100dvh] w-full overflow-x-hidden flex justify-center bg-[#F6F2EA] sm:bg-[#191B18] sm:items-center sm:px-4 sm:py-6">
+      <div class="w-full sm:max-w-[390px] h-full sm:h-[844px] sm:max-h-[92dvh] min-h-0 flex flex-col bg-[#F6F2EA] sm:rounded-[36px] sm:overflow-hidden sm:border sm:border-white/10 sm:shadow-2xl text-[#0F2A24]">
+        <main class="flex-1 min-h-0 overflow-y-auto px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-5 space-y-4">
+          <h1 class="text-[26px] font-medium">{{ 'reports.title' | t }}</h1>
+          <input type="month" [ngModel]="month()" (ngModelChange)="setMonth($event)" class="h-12 w-full rounded-xl border px-4" />
+          <section class="grid grid-cols-2 gap-3">
+            <div class="rounded-xl border p-4"><p class="text-xs">Gave</p><p class="mt-1 font-semibold">{{ format(report()?.gave ?? 0) }}</p></div>
+            <div class="rounded-xl border p-4"><p class="text-xs">Received</p><p class="mt-1 font-semibold">{{ format(report()?.received ?? 0) }}</p></div>
+          </section>
+          <section class="space-y-2">
+            <h2 class="font-semibold">Six months</h2>
+            @for (item of report()?.last6Months ?? []; track item.year + '-' + item.month) {
+              <div class="grid grid-cols-[50px_1fr_1fr] text-xs gap-2">
+                <span>{{ item.month }}/{{ item.year }}</span>
+                <span>Gave {{ format(item.gave) }}</span>
+                <span>Received {{ format(item.received) }}</span>
+              </div>
+            }
+          </section>
+          <section class="space-y-2">
+            <h2 class="font-semibold">Activity</h2>
+            @for (item of report()?.activity ?? []; track item.id) {
+              <div class="rounded-xl border p-3 text-xs">
+                <p class="font-semibold">{{ item.personName }}</p>
+                <p>{{ item.note }}</p>
+                <p>{{ item.gave ? 'Gave ' + format(item.gave) : 'Received ' + format(item.received) }}</p>
+              </div>
+            }
+          </section>
+          <select [ngModel]="personId()" (ngModelChange)="loadStatement($event)" class="h-12 w-full rounded-xl border px-3">
+            <option value="">Select person</option>
+            @for (person of people(); track person.id) {
+              <option [value]="person.id">{{ person.name }}</option>
+            }
+          </select>
+          @if (statement(); as s) {
+            <section class="rounded-xl border p-4 space-y-2 text-xs">
+              @for (item of s.items; track item.id) {
+                <div class="flex justify-between gap-2">
+                  <span>{{ item.date | date:'mediumDate' }} {{ item.note }}</span>
+                  <span>{{ format(item.runningBalance) }}</span>
+                </div>
+              }
+            </section>
+          }
+        </main>
+        <app-bottom-nav active="reports" />
+      </div>
+    </div>
+  

@@ -28,13 +28,13 @@ peopleRouter.get(
   validate({ params: objectIdParamsSchema }),
   peopleController.detail,
 );
-peopleRouter.put(
+peopleRouter.patch(
   '/:id',
   validate({ params: objectIdParamsSchema, body: updatePersonSchema }),
   peopleController.update,
 );
-peopleRouter.delete(
-  '/:id',
+peopleRouter.post(
+  '/:id/archive',
   validate({ params: objectIdParamsSchema }),
   peopleController.archive,
 );

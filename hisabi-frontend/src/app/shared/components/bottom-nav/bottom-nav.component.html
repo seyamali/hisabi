@@ -1,0 +1,26 @@
+    <nav class="sticky bottom-0 z-20 grid grid-cols-5 items-center border-t border-[#E3DED2] bg-[#F6F3EB]/95 px-2 pt-2 pb-[calc(env(safe-area-inset-bottom)+10px)]">
+      <a routerLink="/" class="min-h-[48px] flex flex-col items-center justify-center text-[11px]"
+        [class]="active() === 'home' ? 'font-semibold' : 'text-[#5A6B65]'">
+        <span>{{ 'nav.home' | t }}</span>
+      </a>
+      <a routerLink="/reports" class="min-h-[48px] flex flex-col items-center justify-center text-[11px]"
+        [class]="active() === 'reports' ? 'font-semibold' : 'text-[#5A6B65]'">
+        <span>{{ 'nav.reports' | t }}</span>
+      </a>
+      <button type="button" (click)="addPerson.emit()"
+        class="mx-auto grid h-[56px] w-[56px] place-items-center rounded-[20px] bg-[#F5A653] text-[#15332D]">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        <span class="sr-only">{{ 'common.add' | t }}</span>
+      </button>
+      <a routerLink="/bulk-reminders" class="min-h-[48px] flex flex-col items-center justify-center text-[11px]"
+        [class]="active() === 'reminders' ? 'font-semibold' : 'text-[#5A6B65]'">
+        <span>{{ 'nav.reminders' | t }}</span>
+      </a>
+      <a routerLink="/settings" class="min-h-[48px] flex flex-col items-center justify-center text-[11px]"
+        [class]="active() === 'settings' ? 'font-semibold' : 'text-[#5A6B65]'">
+        <span>{{ 'nav.settings' | t }}</span>
+      </a>
+    </nav>
+  
