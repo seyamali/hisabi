@@ -37,21 +37,37 @@
             </div>
           }
 
-          <!-- iOS Install Hint -->
-          @if (showInstallHint()) {
+          <!-- Install App (Android/Desktop prompt or iOS Safari hint) -->
+          @if (!installPrompt.isStandalone() && (installPrompt.canInstall() || showInstallHint())) {
             <div class="rounded-[18px] bg-[#EFE3C8] px-4 py-3.5 text-[#5B4318] relative">
-              <button
-                type="button"
-                (click)="dismissInstallHint()"
-                aria-label="Dismiss install hint"
-                class="absolute right-2.5 top-2.5 min-w-[32px] min-h-[32px] flex items-center justify-center text-xs text-[#5B4318]/80 cursor-pointer"
-              >
-                ✕
-              </button>
-              <p class="text-xs font-semibold pr-6">{{ 'settings.installTitle' | t }}</p>
-              <p class="mt-1 text-xs leading-relaxed opacity-90">
-                {{ 'settings.installBody' | t }}
-              </p>
+              @if (installPrompt.canInstall()) {
+                <div class="flex items-center justify-between gap-3">
+                  <div>
+                    <p class="text-xs font-semibold">Install Hisab app</p>
+                    <p class="mt-0.5 text-xs opacity-90">Add to your home screen for quick access.</p>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="installPrompt.promptInstall()"
+                    class="shrink-0 min-h-[36px] px-4 rounded-full bg-[#B8924A] text-xs font-semibold text-[#0F2A24] cursor-pointer"
+                  >
+                    Install
+                  </button>
+                </div>
+              } @else {
+                <button
+                  type="button"
+                  (click)="dismissInstallHint()"
+                  aria-label="Dismiss install hint"
+                  class="absolute right-2.5 top-2.5 min-w-[32px] min-h-[32px] flex items-center justify-center text-xs text-[#5B4318]/80 cursor-pointer"
+                >
+                  ✕
+                </button>
+                <p class="text-xs font-semibold pr-6">{{ 'settings.installTitle' | t }}</p>
+                <p class="mt-1 text-xs leading-relaxed opacity-90">
+                  {{ 'settings.installBody' | t }}
+                </p>
+              }
             </div>
           }
 

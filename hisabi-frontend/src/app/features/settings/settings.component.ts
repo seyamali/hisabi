@@ -8,6 +8,7 @@ import {
   type TemplateKey,
 } from '../../core/utils/message-templates';
 import { type AppTheme, PreferencesService } from '../../core/utils/preferences.service';
+import { InstallPromptService } from '../../core/pwa/install-prompt.service';
 import { NotificationService } from '../../core/ui/notification.service';
 import { TPipe } from '../../core/i18n/t.pipe';
 import { BottomNavComponent } from '../../shared/components/bottom-nav/bottom-nav.component';
@@ -24,6 +25,7 @@ const INSTALL_DISMISSED_KEY = 'hisab.installDismissed';
 export class SettingsComponent implements OnInit {
   readonly auth = inject(AuthService);
   readonly prefs = inject(PreferencesService);
+  readonly installPrompt = inject(InstallPromptService);
   private readonly notify = inject(NotificationService);
 
   readonly showInstallHint = signal(false);
